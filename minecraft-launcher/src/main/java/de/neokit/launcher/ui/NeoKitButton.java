@@ -4,6 +4,8 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.geom.RoundRectangle2D;
 
 /**
@@ -47,6 +49,10 @@ public class NeoKitButton extends JButton {
         setRolloverEnabled(false);
         setForeground(textColor);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        addFocusListener(new FocusAdapter() {
+            @Override public void focusGained(FocusEvent e) { repaint(); }
+            @Override public void focusLost(FocusEvent e) { repaint(); }
+        });
 
         addMouseListener(new MouseAdapter() {
             @Override public void mouseEntered(MouseEvent e) { hoverTarget = 1f; startAnim(); }
@@ -88,6 +94,7 @@ public class NeoKitButton extends JButton {
         super.setEnabled(enabled);
         if (changed) {
             setForeground(enabled ? textColor : ThemeManager.mix(textColor, base, 0.45f));
+            setCursor(Cursor.getPredefinedCursor(enabled ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
             repaint();
         }
     }
@@ -139,6 +146,13 @@ public class NeoKitButton extends JButton {
             g2.setColor(ThemeManager.mix(border, hoverBorder, hoverT));
         }
         g2.draw(body);
+
+        if (enabled && hasFocus()) {
+            g2.setColor(hoverBorder);
+            g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
+                    10f, new float[]{3f, 3f}, 0f));
+            g2.draw(new RoundRectangle2D.Double(3, 3, w - 6, h - 6, radius, radius));
+        }
 
         g2.dispose();
         super.paintComponent(g);

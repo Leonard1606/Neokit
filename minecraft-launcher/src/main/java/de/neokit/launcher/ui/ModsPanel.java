@@ -10,6 +10,7 @@ import de.neokit.launcher.modrinth.ModrinthApi;
 import de.neokit.launcher.modrinth.ModrinthSearchResult;
 import de.neokit.launcher.modrinth.ModrinthVersion;
 import de.neokit.launcher.utils.NeoKitLogger;
+import de.neokit.launcher.utils.PlatformPaths;
 import de.neokit.launcher.utils.ShutdownManager;
 
 import javax.swing.*;
@@ -1156,7 +1157,7 @@ public class ModsPanel extends JPanel {
             Path modsDir = versionsDir.resolve(selected).resolve("mods");
             try {
                 Files.createDirectories(modsDir);
-                Desktop.getDesktop().open(modsDir.toFile());
+                PlatformPaths.openPath(modsDir);
             } catch (Exception e) {
                 JOptionPane.showMessageDialog(this, "Created mods directory at:\n" + modsDir, "Mods Folder", JOptionPane.INFORMATION_MESSAGE);
             }

@@ -55,6 +55,7 @@ public class MainWindow extends JFrame {
     private JScrollPane contentScroll;
     private String detectedJavaPath = "";
     private Version selectedVersion = null;
+    private boolean launching;
     private JPanel[] sidebarItems;
     private JPanel[] sidebarStrips;
     private JLabel[] sidebarIconLabels;
@@ -1226,6 +1227,7 @@ public class MainWindow extends JFrame {
 
     private void loadVersions() {
         ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
+        homePanel.setLoadingVersions(true);
         statusLabel.setText("Loading versions...");
         statusLabel.setForeground(theme.foreground);
         progressBar.setVisible(true);
@@ -1244,6 +1246,7 @@ public class MainWindow extends JFrame {
         }).thenAcceptAsync(versions -> {
             SwingUtilities.invokeLater(() -> {
                 allVersions = versions;
+                homePanel.setLoadingVersions(false);
                 versionListModel.clear();
                 for (Version v : versions) versionListModel.addElement(v);
 
@@ -1304,7 +1307,7 @@ public class MainWindow extends JFrame {
 
     private void updateLaunchButtonState() {
         ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
-        boolean enabled = selectedVersion != null && detectedJavaPath != null && !detectedJavaPath.isEmpty();
+        boolean enabled = !launching && selectedVersion != null && detectedJavaPath != null && !detectedJavaPath.isEmpty();
         playButton.setEnabled(enabled);
         homePanel.setSelectedVersion(selectedVersion);
         homePanel.setLaunchEnabled(enabled);
@@ -1459,22 +1462,29 @@ public class MainWindow extends JFrame {
 
     private void launchVersion(String versionId, String jp, String authMode) {
         ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
+        launching = true;
         statusLabel.setText("Launching " + versionId + "...");
         statusLabel.setForeground(theme.foreground);
         progressBar.setVisible(true);
         progressBar.revalidate();
         progressBar.repaint();
         playButton.setEnabled(false);
+        playButton.setText("STARTING...");
         homePanel.setLaunchEnabled(false);
-        GameLauncher.launchMinecraft(versionId, jp, this, authMode);
+        homePanel.setLaunching(true);
+        GameLauncher.launchMinecraft(versionId, jp, this, authMode)
+                .whenComplete((result, error) -> SwingUtilities.invokeLater(this::resetLaunchUI));
     }
 
     private void resetLaunchUI() {
         ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
-        playButton.setEnabled(true);
-        homePanel.setLaunchEnabled(true);
+        launching = false;
+        playButton.setText("PLAY");
+        updateLaunchButtonState();
+        homePanel.setLaunching(false);
         progressBar.setVisible(false);
         statusLabel.setForeground(theme.foreground);
+        statusLabel.setText("Ready");
     }
 
     private static class VersionCardRenderer extends JPanel implements ListCellRenderer<Version> {

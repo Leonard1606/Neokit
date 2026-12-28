@@ -4,6 +4,7 @@ import com.google.gson.*;
 import com.google.gson.reflect.TypeToken;
 import de.neokit.launcher.config.ConfigManager;
 import de.neokit.launcher.utils.NeoKitLogger;
+import de.neokit.launcher.utils.PlatformPaths;
 import de.neokit.launcher.utils.ShutdownManager;
 
 import java.io.InputStreamReader;
@@ -26,7 +27,7 @@ public class VersionManager {
             .setPrettyPrinting()
             .create();
 
-    private static final Path CUSTOM_VERSIONS_DIR = Paths.get("custom_versions");
+    private static final Path CUSTOM_VERSIONS_DIR = PlatformPaths.getDataDirectory("custom_versions");
     private static final Path CUSTOM_VERSIONS_FILE = CUSTOM_VERSIONS_DIR.resolve("versions.json");
 
     private static List<Version> cachedVersions = null;

@@ -5,7 +5,9 @@ import de.neokit.launcher.framework.ServiceRegistry;
 import de.neokit.launcher.loader.LoaderManager;
 import de.neokit.launcher.optifine.OptifineManager;
 import de.neokit.launcher.service.*;
+import de.neokit.launcher.ui.ErrorDialog;
 import de.neokit.launcher.utils.NeoKitLogger;
+import de.neokit.launcher.utils.PlatformPaths;
 import de.neokit.launcher.utils.ShutdownManager;
 import de.neokit.launcher.version_manager.Version;
 import de.neokit.launcher.version_manager.VersionManager;
@@ -14,6 +16,9 @@ import javax.swing.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -83,10 +88,9 @@ public class GameLauncher {
                         "error", "Launch failed: " + e.getMessage(), -1);
                 if (parent instanceof JFrame frame) {
                     SwingUtilities.invokeLater(() ->
-                        JOptionPane.showMessageDialog(frame,
-                            "Launch failed: " + e.getMessage(),
-                            "Launch Error",
-                            JOptionPane.ERROR_MESSAGE)
+                        ErrorDialog.show(frame,
+                                "Launch Error",
+                                "Launch failed:\n" + e.getMessage())
                     );
                 }
             }
@@ -227,7 +231,25 @@ public class GameLauncher {
     }
 
     private static void runGameProcess(String versionId, Process process, Object parent, Path minecraftDir) throws InterruptedException {
+        Thread outputReader = null;
+        if (PlatformPaths.isLinux()) {
+            outputReader = new Thread(() -> {
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        NeoKitLogger.info("[Minecraft " + versionId + "] " + line);
+                    }
+                } catch (Exception e) {
+                    NeoKitLogger.error("Failed to read Minecraft output for " + versionId, e);
+                }
+            }, "neokit-game-output");
+            outputReader.setDaemon(true);
+            outputReader.start();
+        }
+
         int exitCode = process.waitFor();
+        if (outputReader != null) outputReader.join();
         NeoKitLogger.info("Minecraft exited with code: " + exitCode);
         Path versionDir = minecraftDir.resolve("versions").resolve(versionId);
         if (exitCode == 0) {
@@ -251,7 +273,7 @@ public class GameLauncher {
                         }
                     }
                 }
-                JOptionPane.showMessageDialog(frame, msg.toString(), "Minecraft Crash", JOptionPane.ERROR_MESSAGE);
+                ErrorDialog.show(frame, "Minecraft Crash", msg.toString());
             });
         }
     }

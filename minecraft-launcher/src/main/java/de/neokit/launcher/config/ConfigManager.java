@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import de.neokit.launcher.framework.ServiceRegistry;
 import de.neokit.launcher.service.EncryptionService;
 import de.neokit.launcher.utils.NeoKitLogger;
+import de.neokit.launcher.utils.PlatformPaths;
 import de.neokit.launcher.utils.ShutdownManager;
 
 import java.io.IOException;
@@ -18,7 +19,7 @@ import java.util.UUID;
 
 public class ConfigManager {
 
-    private static final Path CONFIG_PATH = Paths.get("config.json");
+    private static final Path CONFIG_PATH = PlatformPaths.getConfigFile();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static EncryptionService encryption;
     private static AppConfig config;
@@ -32,11 +33,17 @@ public class ConfigManager {
 
     public static void loadConfig() {
         try {
-            if (Files.exists(CONFIG_PATH)) {
-                String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
+            Path source = CONFIG_PATH;
+            if (!Files.exists(source) && PlatformPaths.isLinux() && Files.exists(Paths.get("config.json"))) {
+                source = Paths.get("config.json");
+                NeoKitLogger.info("Importing legacy config from " + source.toAbsolutePath());
+            }
+            if (Files.exists(source)) {
+                String json = Files.readString(source, StandardCharsets.UTF_8);
                 config = GSON.fromJson(json, AppConfig.class);
                 if (config == null) config = new AppConfig();
-                NeoKitLogger.info("Config loaded from " + CONFIG_PATH.toAbsolutePath());
+                NeoKitLogger.info("Config loaded from " + source.toAbsolutePath());
+                if (!source.equals(CONFIG_PATH)) saveConfig();
             } else {
                 config = new AppConfig();
                 NeoKitLogger.info("No config found, using defaults");
@@ -101,6 +108,9 @@ public class ConfigManager {
     public static void saveConfig() {
         try {
             String json = GSON.toJson(config);
+            if (CONFIG_PATH.getParent() != null) {
+                Files.createDirectories(CONFIG_PATH.getParent());
+            }
             Files.writeString(CONFIG_PATH, json, StandardCharsets.UTF_8);
         } catch (IOException e) {
             NeoKitLogger.error("Failed to save config", e);
@@ -296,7 +306,7 @@ public class ConfigManager {
         public String javaPath = "auto";
         public String theme = "norisk-dark";
         public String lastVersion = "";
-        public String minecraftDirectory = "./minecraft";
+        public String minecraftDirectory = PlatformPaths.getMinecraftDirectory().toString();
         public String authMode = "offline";
         public boolean rememberMe = false;
         public String accessToken = "";

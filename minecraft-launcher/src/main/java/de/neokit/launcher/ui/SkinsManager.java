@@ -2,6 +2,7 @@ package de.neokit.launcher.ui;
 
 import de.neokit.launcher.config.ConfigManager;
 import de.neokit.launcher.utils.NeoKitLogger;
+import de.neokit.launcher.utils.PlatformPaths;
 
 import java.awt.Color;
 import java.io.IOException;
@@ -18,7 +19,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 
 public class SkinsManager {
-    private static final Path SKINS_DIR = Paths.get("skins");
+    private static final Path SKINS_DIR = PlatformPaths.getDataDirectory("skins");
     private static final Path SKINS_FILE = SKINS_DIR.resolve("presets.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final List<SkinPreset> customPresets = new ArrayList<>();

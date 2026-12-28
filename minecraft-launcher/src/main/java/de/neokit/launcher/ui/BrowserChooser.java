@@ -2,6 +2,7 @@ package de.neokit.launcher.ui;
 
 import de.neokit.launcher.config.ConfigManager;
 import de.neokit.launcher.utils.NeoKitLogger;
+import de.neokit.launcher.utils.PlatformPaths;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -251,7 +252,7 @@ public class BrowserChooser {
 
     private static void fallbackOpen(String url) {
         try {
-            Desktop.getDesktop().browse(URI.create(url));
+            PlatformPaths.openUrl(url);
         } catch (Exception e2) {
             NeoKitLogger.error("Fallback browser also failed", e2);
         }

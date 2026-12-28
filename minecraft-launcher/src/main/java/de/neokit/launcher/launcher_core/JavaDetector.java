@@ -176,7 +176,8 @@ public class JavaDetector {
     }
 
     private static void checkJavaExe(Path javaExe, List<JavaInstallation> installations) {
-        if (Files.exists(javaExe)) {
+        if (Files.isRegularFile(javaExe)
+                && (!System.getProperty("os.name", "").toLowerCase().contains("linux") || Files.isExecutable(javaExe))) {
             int version = getJavaVersion(javaExe.toString());
             if (version >= MIN_JAVA_VERSION) {
                 String path = javaExe.toAbsolutePath().normalize().toString();
@@ -276,16 +277,14 @@ public class JavaDetector {
             scanJavaHomes(root, installations);
         }
 
-        // which java
-        try {
-            Process p = Runtime.getRuntime().exec(new String[]{"which", "java"});
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-                String line = r.readLine();
-                if (line != null && !line.isEmpty()) {
-                    checkJavaExe(Paths.get(line.trim()), installations);
+        String path = System.getenv("PATH");
+        if (path != null) {
+            for (String directory : path.split(java.util.regex.Pattern.quote(java.io.File.pathSeparator))) {
+                if (!directory.isBlank()) {
+                    checkJavaExe(Paths.get(directory).resolve("java"), installations);
                 }
             }
-        } catch (Exception ignored) {}
+        }
 
         // update-alternatives
         try {

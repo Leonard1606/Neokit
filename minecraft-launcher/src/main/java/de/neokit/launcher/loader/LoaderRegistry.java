@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import de.neokit.launcher.utils.NeoKitLogger;
+import de.neokit.launcher.utils.PlatformPaths;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -15,9 +16,9 @@ import java.util.List;
 
 public class LoaderRegistry {
 
-    private static final Path LOADERS_DIR = Paths.get("loaders");
+    private static final Path LOADERS_DIR = PlatformPaths.getDataDirectory("loaders");
     private static final Path REGISTRY_FILE = LOADERS_DIR.resolve("registry.json");
-    private static final Path CACHE_DIR = LOADERS_DIR.resolve("cache");
+    private static final Path CACHE_DIR = PlatformPaths.getCacheDirectory("loaders/cache");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static final List<InstalledLoader> installed = new ArrayList<>();

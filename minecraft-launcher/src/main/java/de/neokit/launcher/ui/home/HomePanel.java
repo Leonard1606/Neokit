@@ -343,6 +343,17 @@ public class HomePanel extends JPanel {
         refreshQuickPlay();
     }
 
+    public void setLoadingVersions(boolean loading) {
+        if (loading) {
+            quickPlayGroup.clearTiles();
+            for (int i = 0; i < 3; i++) quickPlayGroup.addTile(new QuickPlaySkeleton());
+            quickPlayGroup.revalidate();
+            quickPlayGroup.repaint();
+        } else {
+            refreshQuickPlay();
+        }
+    }
+
     public void setSelectedVersion(Version version) {
         String id = version != null ? version.getId() : "";
         boolean changed = !id.equals(selectedVersionId);
@@ -366,6 +377,11 @@ public class HomePanel extends JPanel {
             launchButton.setBackground(theme.buttonBackground);
             launchButton.setForeground(theme.subtleText);
         }
+    }
+
+    public void setLaunching(boolean launching) {
+        launchButton.setText(launching ? "STARTING..." : "PLAY MINECRAFT");
+        launchButton.setToolTipText(launching ? "Preparing Minecraft..." : "Launch the selected version");
     }
 
     public void updateUser() {
@@ -555,6 +571,32 @@ public class HomePanel extends JPanel {
         @Override
         public Dimension getMinimumSize() {
             return new Dimension(1, UIScale.px(220));
+        }
+
+    }
+
+    private final class QuickPlaySkeleton extends JPanel {
+        private QuickPlaySkeleton() {
+            setOpaque(false);
+            setPreferredSize(UIScale.dim(220, 92));
+            setMinimumSize(UIScale.dim(160, 92));
+            getAccessibleContext().setAccessibleName("Loading Minecraft instance");
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int width = getWidth();
+            int height = getHeight();
+            g2.setColor(theme.cardBackground);
+            g2.fillRoundRect(0, 0, width - 1, height - 1, UIScale.px(12), UIScale.px(12));
+            g2.setColor(theme.borderColor);
+            g2.drawRoundRect(0, 0, width - 1, height - 1, UIScale.px(12), UIScale.px(12));
+            g2.setColor(theme.panelBackgroundAlt);
+            g2.fillRoundRect(UIScale.px(14), UIScale.px(20), Math.max(50, width / 3), UIScale.px(12), 8, 8);
+            g2.fillRoundRect(UIScale.px(14), UIScale.px(43), Math.max(78, width / 2), UIScale.px(9), 8, 8);
+            g2.dispose();
         }
     }
 

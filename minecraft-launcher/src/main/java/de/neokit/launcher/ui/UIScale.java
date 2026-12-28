@@ -44,6 +44,14 @@ public final class UIScale {
                     }
                 } catch (NumberFormatException ignored) {}
             }
+            if (System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("linux")) {
+                double transformScale = GraphicsEnvironment.getLocalGraphicsEnvironment()
+                        .getDefaultScreenDevice().getDefaultConfiguration().getDefaultTransform().getScaleX();
+                if (transformScale > 0.5 && transformScale < 4.0) {
+                    dpiScale = transformScale;
+                    return;
+                }
+            }
             int res = Toolkit.getDefaultToolkit().getScreenResolution();
             dpiScale = Math.max(1.0, res / 96.0);
         } catch (Exception e) {

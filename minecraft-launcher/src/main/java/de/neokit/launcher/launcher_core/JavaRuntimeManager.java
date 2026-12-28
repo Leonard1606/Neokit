@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.neokit.launcher.utils.DownloadUtils;
 import de.neokit.launcher.utils.NeoKitLogger;
+import de.neokit.launcher.utils.PlatformPaths;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -11,6 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermission;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.zip.ZipEntry;
@@ -173,10 +176,7 @@ public final class JavaRuntimeManager {
     }
 
     private static Path runtimeRoot(Path mcDir) {
-        Path absolute = mcDir.toAbsolutePath().normalize();
-        Path parent = absolute.getParent();
-        Path base = parent != null ? parent : absolute;
-        return base.resolve("runtime");
+        return PlatformPaths.getRuntimeDirectory(mcDir);
     }
 
     private static Path findManagedRuntime(Path mcDir, int major) {
@@ -185,7 +185,7 @@ public final class JavaRuntimeManager {
         Path exe = findJavaExecutable(root);
         if (exe != null) return exe;
         try (var stream = Files.walk(root, 3)) {
-            return stream.filter(p -> p.getFileName().toString().equals("java.exe") || p.getFileName().toString().equals("javaw.exe"))
+            return stream.filter(JavaRuntimeManager::isJavaExecutable)
                     .findFirst().orElse(null);
         } catch (IOException e) {
             return null;
@@ -193,11 +193,22 @@ public final class JavaRuntimeManager {
     }
 
     private static Path findJavaExecutable(Path root) {
-        for (String name : List.of("javaw.exe", "java.exe")) {
+        List<String> names = System.getProperty("os.name", "").toLowerCase().contains("win")
+                ? List.of("javaw.exe", "java.exe") : List.of("java");
+        for (String name : names) {
             Path direct = root.resolve("bin").resolve(name);
-            if (Files.exists(direct)) return direct;
+            if (isJavaExecutable(direct)) return direct;
         }
         return null;
+    }
+
+    private static boolean isJavaExecutable(Path path) {
+        if (!Files.isRegularFile(path)) return false;
+        if (System.getProperty("os.name", "").toLowerCase().contains("win")) {
+            String name = path.getFileName().toString().toLowerCase();
+            return name.equals("java.exe") || name.equals("javaw.exe");
+        }
+        return path.getFileName().toString().equals("java") && Files.isExecutable(path);
     }
 
     private static Path downloadRuntime(Path mcDir, int major) throws IOException {
@@ -209,36 +220,50 @@ public final class JavaRuntimeManager {
         Path root = runtimeRoot(mcDir).resolve("java-" + major);
         Files.createDirectories(root);
 
-        Path zip = root.resolve("java-" + major + ".zip");
+        boolean windows = "windows".equals(os);
+        Path archive = root.resolve("java-" + major + (windows ? ".zip" : ".tar.gz"));
         Exception lastError = null;
         for (int attempt = 1; attempt <= 3; attempt++) {
-            Files.deleteIfExists(zip);
+            Files.deleteIfExists(archive);
             try {
-                DownloadUtils.downloadFile(url, zip).join();
+                DownloadUtils.downloadFile(url, archive).join();
             } catch (Exception e) {
                 lastError = e;
                 NeoKitLogger.warning("Java " + major + " download attempt " + attempt + "/3 failed: " + e.getMessage());
-                Files.deleteIfExists(zip);
+                Files.deleteIfExists(archive);
                 continue;
             }
 
-            try (java.util.zip.ZipFile check = new java.util.zip.ZipFile(zip.toFile())) {
-                if (!check.entries().hasMoreElements()) {
-                    throw new IOException("Downloaded archive is empty");
+            try {
+                if (windows) {
+                    try (java.util.zip.ZipFile check = new java.util.zip.ZipFile(archive.toFile())) {
+                        if (!check.entries().hasMoreElements()) {
+                            throw new IOException("Downloaded archive is empty");
+                        }
+                    }
+                } else {
+                    try (var check = new java.util.zip.GZIPInputStream(Files.newInputStream(archive))) {
+                        if (check.read() < 0) throw new IOException("Downloaded archive is empty");
+                    }
                 }
             } catch (Exception e) {
                 lastError = e;
                 NeoKitLogger.warning("Java " + major + " download attempt " + attempt + "/3 produced an invalid archive: " + e.getMessage());
-                Files.deleteIfExists(zip);
+                Files.deleteIfExists(archive);
                 continue;
             }
 
             try {
-                extractZip(zip, root);
+                if (windows) {
+                    extractZip(archive, root);
+                } else {
+                    extractTarGz(archive, root);
+                    makeRuntimeExecutablesRunnable(root);
+                }
             } catch (Exception e) {
                 lastError = e;
                 NeoKitLogger.warning("Java " + major + " extraction attempt " + attempt + "/3 failed: " + e.getMessage());
-                Files.deleteIfExists(zip);
+                Files.deleteIfExists(archive);
                 continue;
             }
 
@@ -246,7 +271,7 @@ public final class JavaRuntimeManager {
             if (exe != null) {
                 return exe;
             }
-            lastError = new IOException("No java.exe found in extracted runtime");
+            lastError = new IOException("No Java executable found in extracted runtime");
         }
         throw new IOException("Failed to obtain Java " + major + " runtime after 3 attempts", lastError);
     }
@@ -270,6 +295,49 @@ public final class JavaRuntimeManager {
             }
         }
         NeoKitLogger.info("Extracted Java runtime to " + target);
+    }
+
+    private static void extractTarGz(Path archive, Path target) throws IOException {
+        NeoKitLogger.info("Extracting Java runtime to " + target);
+        Process process = new ProcessBuilder("tar", "-xzf", archive.toAbsolutePath().toString(),
+                "-C", target.toAbsolutePath().toString())
+                .redirectErrorStream(true)
+                .start();
+        String output = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
+        try {
+            int exitCode = process.waitFor();
+            if (exitCode != 0) {
+                throw new IOException("tar failed with exit code " + exitCode
+                        + (output.isEmpty() ? "" : ": " + output));
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted while extracting Java runtime", e);
+        }
+        NeoKitLogger.info("Extracted Java runtime to " + target);
+    }
+
+    static void makeRuntimeExecutablesRunnable(Path root) throws IOException {
+        try (var paths = Files.walk(root)) {
+            for (Path path : paths.filter(Files::isRegularFile).toList()) {
+                Path relative = root.relativize(path);
+                boolean inBin = relative.getNameCount() > 1
+                        && relative.getName(relative.getNameCount() - 2).toString().equals("bin");
+                boolean spawnHelper = path.getFileName().toString().equals("jspawnhelper");
+                if (!inBin && !spawnHelper) continue;
+
+                try {
+                    EnumSet<PosixFilePermission> permissions =
+                            EnumSet.copyOf(Files.getPosixFilePermissions(path));
+                    permissions.add(PosixFilePermission.OWNER_EXECUTE);
+                    Files.setPosixFilePermissions(path, permissions);
+                } catch (UnsupportedOperationException e) {
+                    if (!path.toFile().setExecutable(true, true) && !Files.isExecutable(path)) {
+                        throw new IOException("Could not make runtime executable: " + path, e);
+                    }
+                }
+            }
+        }
     }
 
     private static String detectOs() {

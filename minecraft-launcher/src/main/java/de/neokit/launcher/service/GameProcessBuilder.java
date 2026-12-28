@@ -7,6 +7,7 @@ import de.neokit.launcher.config.ConfigManager;
 import de.neokit.launcher.framework.ServiceRegistry;
 import de.neokit.launcher.utils.DownloadUtils;
 import de.neokit.launcher.utils.NeoKitLogger;
+import de.neokit.launcher.utils.PlatformPaths;
 import de.neokit.launcher.utils.StringUtils;
 import de.neokit.launcher.version_manager.Version;
 
@@ -83,8 +84,12 @@ public class GameProcessBuilder {
 
         Path logFile = mcDir.resolve("logs").resolve("neokit-launcher-" + versionId + "-" + System.currentTimeMillis() + ".log");
         Files.createDirectories(logFile.getParent());
-        pb.redirectOutput(logFile.toFile());
-        pb.redirectError(logFile.toFile());
+        if (PlatformPaths.isLinux()) {
+            pb.redirectErrorStream(true);
+        } else {
+            pb.redirectOutput(logFile.toFile());
+            pb.redirectError(logFile.toFile());
+        }
 
         return pb;
     }

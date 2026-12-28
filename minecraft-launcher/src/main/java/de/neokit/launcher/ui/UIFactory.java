@@ -76,7 +76,8 @@ public class UIFactory {
         style(btn, fontName, Font.BOLD, 12);
         btn.setForeground(Color.WHITE);
         btn.setBackground(theme.accentColor);
-        btn.setFocusPainted(false);
+        btn.setFocusPainted(true);
+        btn.setFocusable(true);
         btn.setBorder(border(8, 18, 8, 18));
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btn.addMouseListener(new MouseAdapter() {
@@ -95,7 +96,8 @@ public class UIFactory {
         style(btn, fontName, Font.PLAIN, 12);
         btn.setForeground(theme.foreground);
         btn.setBackground(theme.buttonBackground);
-        btn.setFocusPainted(false);
+        btn.setFocusPainted(true);
+        btn.setFocusable(true);
         btn.setBorder(border(8, 18, 8, 18));
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btn.addMouseListener(new MouseAdapter() {
@@ -139,7 +141,8 @@ public class UIFactory {
         style(btn, fontName, Font.PLAIN, 11);
         btn.setForeground(theme.buttonForeground);
         btn.setBackground(theme.buttonBackground);
-        btn.setFocusPainted(false);
+        btn.setFocusPainted(true);
+        btn.setFocusable(true);
         btn.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(theme.borderColor),
                 border(5, 12, 5, 12)

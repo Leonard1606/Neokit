@@ -7,11 +7,15 @@ import de.neokit.launcher.ui.MainWindow;
 import de.neokit.launcher.ui.auth.AuthManager;
 import de.neokit.launcher.ui.auth.MicrosoftAuthProvider;
 import de.neokit.launcher.utils.NeoKitLogger;
+import de.neokit.launcher.utils.PlatformPaths;
 
 import javax.swing.*;
 public class Main {
     public static void main(String[] args) {
         try {
+            if (PlatformPaths.isLinux()) {
+                System.setProperty("neokit.log.dir", PlatformPaths.getLogDirectory().toString());
+            }
             UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
             
             NeoKitLogger.init();
