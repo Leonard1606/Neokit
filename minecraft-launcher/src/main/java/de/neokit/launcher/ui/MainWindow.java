@@ -46,7 +46,7 @@ public class MainWindow extends JFrame {
     private JLayeredPane contentLayeredPane;
     private CardLayout contentLayout;
     private HomePanel homePanel;
-    private JPanel versionsPanel, skinsPanel, performancePanel, modsPanel;
+    private JPanel versionsPanel, skinsPanel, performancePanel, modsPanel, updateStatusPanel;
     private JList<Version> versionList;
     private DefaultListModel<Version> versionListModel;
     private VersionCardRenderer versionCardRenderer;
@@ -121,12 +121,20 @@ public class MainWindow extends JFrame {
         skinsPanel.setName("skins");
         performancePanel = new PerformancePanel(theme, fontName);
         performancePanel.setName("performance");
+        updateStatusPanel = new UpdateStatusPanel(theme, fontName, message ->
+                SwingUtilities.invokeLater(() -> {
+                    if (isShowing()) {
+                        ToastNotification.show(this, message, ToastNotification.Type.WARNING);
+                    }
+                }));
+        updateStatusPanel.setName("update-status");
 
         contentContainer.add(homePanel, "home");
         contentContainer.add(versionsPanel, "versions");
         contentContainer.add(modsPanel, "mods");
         contentContainer.add(skinsPanel, "skins");
         contentContainer.add(performancePanel, "performance");
+        contentContainer.add(updateStatusPanel, "update-status");
 
         contentLayeredPane = new JLayeredPane();
         contentContainer.setBounds(0, 0, 1, 1);
@@ -185,11 +193,11 @@ public class MainWindow extends JFrame {
         libraryLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         sidebar.add(libraryLabel);
 
-        String[] navNames = {"Home", "Versions", "Mods", "Skins", "Performance", "Settings"};
+        String[] navNames = {"Home", "Versions", "Mods", "Skins", "Performance", "System Status", "Settings"};
         IconGenerator.Icon[] navIcons = {
             IconGenerator.Icon.HOME, IconGenerator.Icon.VERSIONS,
             IconGenerator.Icon.MODS, IconGenerator.Icon.SKINS,
-            IconGenerator.Icon.PERFORMANCE, IconGenerator.Icon.SETTINGS
+            IconGenerator.Icon.PERFORMANCE, IconGenerator.Icon.INFO, IconGenerator.Icon.SETTINGS
         };
 
         sidebarItems = new JPanel[navNames.length];
@@ -198,7 +206,7 @@ public class MainWindow extends JFrame {
         sidebarTextLabels = new JLabel[navNames.length];
 
         for (int i = 0; i < navNames.length; i++) {
-            if (i == 5) {
+            if (i == 6) {
                 sidebar.add(Box.createVerticalStrut(UIScale.px(16)));
                 JLabel settingsLabel = UIFactory.label("PREFERENCES", fontName, Font.BOLD, 9);
                 settingsLabel.setForeground(theme.subtleText);
@@ -317,7 +325,7 @@ public class MainWindow extends JFrame {
 
     private void setActiveSidebar(int idx) {
         if (idx == activeSidebarIndex) return;
-        if (idx == 5) {
+        if (idx == 6) {
             new SettingsDialog(this).setVisible(true);
             return;
         }
@@ -338,7 +346,7 @@ public class MainWindow extends JFrame {
         sidebarIconLabels[idx].setIcon(IconGenerator.getIcon(getNavIcon(idx), 16, theme.accentColor));
         sidebarTextLabels[idx].setForeground(theme.foreground);
 
-        String[] panelNames = {"home", "versions", "mods", "skins", "performance"};
+        String[] panelNames = {"home", "versions", "mods", "skins", "performance", "update-status"};
         int direction = idx > oldIdx ? -1 : 1;
         UIFactory.slideTransition(contentLayeredPane, contentContainer, contentLayout, panelNames[idx], direction);
     }
@@ -350,7 +358,8 @@ public class MainWindow extends JFrame {
             case 2 -> IconGenerator.Icon.MODS;
             case 3 -> IconGenerator.Icon.SKINS;
             case 4 -> IconGenerator.Icon.PERFORMANCE;
-            case 5 -> IconGenerator.Icon.SETTINGS;
+            case 5 -> IconGenerator.Icon.INFO;
+            case 6 -> IconGenerator.Icon.SETTINGS;
             default -> IconGenerator.Icon.HOME;
         };
     }

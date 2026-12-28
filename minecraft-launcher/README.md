@@ -8,6 +8,7 @@ A modern, cross-platform Minecraft launcher with Modrinth integration.
 - Modernes UI mit Hell-/Dunkelmodus
 - Fortschrittsbalken für Downloads
 - Eigene Minecraft-Skins importieren, in 3D ansehen und nach Bestätigung zum Microsoft-Konto hochladen
+- Status-Tab mit GitHub-Updateprüfung und Prüfung der benötigten Java-/Linux-Abhängigkeiten
 - Offline-Modus (kein Login erforderlich)
 - ausführliches Logging in `launcher.log`
 
@@ -140,6 +141,12 @@ Falls keine passende Installation gefunden wird:
 Unter Linux sind die tatsächlichen Speicherorte die oben genannten XDG-Verzeichnisse.
 
 ## Fehlerbehebung
+
+### Updates und fehlende Abhängigkeiten
+Der Tab „System Status“ prüft beim Start, ob der neueste GitHub-Commit neuer als der installierte
+Launcher-Build ist, und zeigt fehlende Java-/Linux-Laufzeitabhängigkeiten an. Die Prüfung
+installiert Updates oder Pakete nicht automatisch; der GitHub-Link öffnet das Repository, damit
+du Änderungen prüfen und den Launcher mit deiner bevorzugten Installationsmethode aktualisieren kannst.
 
 ### "Java nicht gefunden"
 - Stelle sicher, dass Java 25+ installiert ist
