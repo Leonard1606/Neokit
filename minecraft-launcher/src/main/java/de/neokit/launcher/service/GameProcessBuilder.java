@@ -334,7 +334,7 @@ public class GameProcessBuilder {
         String username = ConfigManager.getUsername().isEmpty() ? "Player" : ConfigManager.getUsername();
         String uuid = ConfigManager.getUUID().isEmpty() ? StringUtils.generateOfflineUUID(username) : ConfigManager.getUUID();
         String accessToken = ConfigManager.getAccessToken().isEmpty() ? "0" : ConfigManager.getAccessToken();
-        String userType = "online".equals(authMode) ? "microsoft" : "legacy";
+        String userType = "online".equals(authMode) ? "msa" : "legacy";
         String assetIndex = versionFileService.getAssetIndex(version, mcDir);
 
         if (versionJson != null && versionJson.has("arguments") && versionJson.getAsJsonObject("arguments").has("game")) {

@@ -6,9 +6,12 @@ import com.google.gson.JsonObject;
 import de.neokit.launcher.utils.NeoKitLogger;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -67,7 +70,8 @@ public class CrashLogAnalyzer {
                 diag.crashed = true;
                 int start = Math.max(0, m.start() - 200);
                 int end = Math.min(content.length(), m.start() + 300);
-                diag.summary = p.pattern();
+                String cause = findCrashCause(content);
+                diag.summary = cause.isEmpty() ? p.pattern() : cause;
                 diag.issues.add("Marker: " + p.pattern());
                 diag.issues.add(sanitize(content.substring(start, end)).replace('\n', ' '));
                 break;
@@ -111,9 +115,7 @@ public class CrashLogAnalyzer {
         try {
             Path log = mcDir.resolve("logs").resolve("latest.log");
             if (!Files.exists(log)) return;
-            byte[] bytes = Files.readAllBytes(log);
-            int start = Math.max(0, bytes.length - LOG_TAIL_CHARS);
-            text.append(new String(bytes, start, bytes.length - start, StandardCharsets.UTF_8));
+            text.append(readTail(log));
             text.append('\n');
         } catch (Exception e) {
             NeoKitLogger.warning("Failed to read latest.log: " + e.getMessage());
@@ -128,13 +130,35 @@ public class CrashLogAnalyzer {
                 var newest = stream.filter(p -> p.getFileName().toString().endsWith(".txt"))
                         .max(Comparator.comparingLong(p -> p.toFile().lastModified()));
                 if (newest.isPresent()) {
-                    byte[] bytes = Files.readAllBytes(newest.get());
-                    text.append(new String(bytes, 0, Math.min(bytes.length, LOG_TAIL_CHARS), StandardCharsets.UTF_8));
+                    text.append(readTail(newest.get()));
                 }
             }
         } catch (Exception e) {
             NeoKitLogger.warning("Failed to read crash reports: " + e.getMessage());
         }
+    }
+
+    private static String readTail(Path path) throws IOException {
+        try (FileChannel channel = FileChannel.open(path, StandardOpenOption.READ)) {
+            long size = channel.size();
+            int length = (int) Math.min(size, LOG_TAIL_CHARS);
+            ByteBuffer buffer = ByteBuffer.allocate(length);
+            channel.position(size - length);
+            while (buffer.hasRemaining() && channel.read(buffer) != -1) {
+            }
+            return new String(buffer.array(), 0, buffer.position(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static String findCrashCause(String content) {
+        String[] lines = content.split("\\R");
+        for (int i = lines.length - 1; i >= 0; i--) {
+            String line = lines[i].trim();
+            if (line.startsWith("Caused by:") || line.startsWith("Description:")) {
+                return sanitize(line);
+            }
+        }
+        return "";
     }
 
     private static String sanitize(String s) {

@@ -13,16 +13,19 @@ import de.neokit.launcher.version_manager.Version;
 import de.neokit.launcher.version_manager.VersionManager;
 
 import javax.swing.*;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 public class GameLauncher {
+    private static final long OUTPUT_DRAIN_TIMEOUT_MS = 2000;
+    private static final long OUTPUT_CLOSE_TIMEOUT_MS = 1000;
 
     private static final VersionFileService versionFile = ServiceRegistry.getInstance().get(VersionFileService.class);
     private static final LibraryResolver libraryResolver = ServiceRegistry.getInstance().get(LibraryResolver.class);
@@ -240,8 +243,12 @@ public class GameLauncher {
                     while ((line = reader.readLine()) != null) {
                         NeoKitLogger.info("[Minecraft " + versionId + "] " + line);
                     }
-                } catch (Exception e) {
-                    NeoKitLogger.error("Failed to read Minecraft output for " + versionId, e);
+                } catch (IOException e) {
+                    if (process.isAlive()) {
+                        NeoKitLogger.error("Failed to read Minecraft output for " + versionId, e);
+                    } else {
+                        NeoKitLogger.debug("Minecraft output stream closed for " + versionId);
+                    }
                 }
             }, "neokit-game-output");
             outputReader.setDaemon(true);
@@ -249,7 +256,21 @@ public class GameLauncher {
         }
 
         int exitCode = process.waitFor();
-        if (outputReader != null) outputReader.join();
+        if (outputReader != null) {
+            outputReader.join(OUTPUT_DRAIN_TIMEOUT_MS);
+            if (outputReader.isAlive()) {
+                NeoKitLogger.warning("Minecraft output stream did not close after process exit; closing it.");
+                try {
+                    process.getInputStream().close();
+                } catch (IOException e) {
+                    NeoKitLogger.warning("Failed to close Minecraft output stream: " + e.getMessage());
+                }
+                outputReader.join(OUTPUT_CLOSE_TIMEOUT_MS);
+                if (outputReader.isAlive()) {
+                    NeoKitLogger.warning("Minecraft output reader did not stop after the stream was closed.");
+                }
+            }
+        }
         NeoKitLogger.info("Minecraft exited with code: " + exitCode);
         Path versionDir = minecraftDir.resolve("versions").resolve(versionId);
         if (exitCode == 0) {

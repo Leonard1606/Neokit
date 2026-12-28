@@ -203,7 +203,7 @@ public class AuthManager {
                     "--username", username,
                     "--uuid", uuid,
                     "--accessToken", accessToken,
-                    "--userType", "mojang",
+                    "--userType", "msa",
                     "--versionType", "release"
                 };
             case AUTH_OFFLINE:
