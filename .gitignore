@@ -1,5 +1,9 @@
 # Maven
 target/
+!minecraft-launcher/target/
+!minecraft-launcher/target/installers/
+!minecraft-launcher/target/installers/linux/
+!minecraft-launcher/target/installers/linux/neokit-launcher_1.0.0_amd64.deb
 !/.mvn/wrapper/maven-wrapper.jar
 
 # IntelliJ IDEA

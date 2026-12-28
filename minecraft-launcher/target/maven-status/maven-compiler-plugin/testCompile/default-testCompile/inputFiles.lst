@@ -1,0 +1,7 @@
+/workspaces/Neokit/minecraft-launcher/src/test/java/de/neokit/launcher/config/ConfigManagerTest.java
+/workspaces/Neokit/minecraft-launcher/src/test/java/de/neokit/launcher/launcher_core/GpuDetectorTest.java
+/workspaces/Neokit/minecraft-launcher/src/test/java/de/neokit/launcher/launcher_core/JavaRuntimeManagerTest.java
+/workspaces/Neokit/minecraft-launcher/src/test/java/de/neokit/launcher/launcher_core/JavaRuntimePermissionsTest.java
+/workspaces/Neokit/minecraft-launcher/src/test/java/de/neokit/launcher/mod/ModMetaReaderTest.java
+/workspaces/Neokit/minecraft-launcher/src/test/java/de/neokit/launcher/utils/DownloadUtilsTest.java
+/workspaces/Neokit/minecraft-launcher/src/test/java/de/neokit/launcher/utils/PlatformPathsTest.java
