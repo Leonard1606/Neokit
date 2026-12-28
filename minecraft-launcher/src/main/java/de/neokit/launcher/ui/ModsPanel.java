@@ -1,0 +1,1403 @@
+package de.neokit.launcher.ui;
+
+import de.neokit.launcher.config.ConfigManager;
+import de.neokit.launcher.fabric.FabricManager;
+import de.neokit.launcher.loader.LoaderManager;
+import de.neokit.launcher.mod.ModMeta;
+import de.neokit.launcher.mod.ModPipeline;
+import de.neokit.launcher.mod.ModRegistry;
+import de.neokit.launcher.modrinth.ModrinthApi;
+import de.neokit.launcher.modrinth.ModrinthSearchResult;
+import de.neokit.launcher.modrinth.ModrinthVersion;
+import de.neokit.launcher.utils.NeoKitLogger;
+import de.neokit.launcher.utils.ShutdownManager;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import java.awt.event.*;
+import java.io.File;
+import java.nio.file.*;
+import java.util.List;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
+
+public class ModsPanel extends JPanel {
+    private final ThemeManager.Theme theme;
+    private final String fontName;
+
+    private static class ModCategory {
+        final String displayName;
+        final String tag;
+        ModCategory(String displayName, String tag) {
+            this.displayName = displayName;
+            this.tag = tag;
+        }
+    }
+
+    private static final ModCategory[] CATEGORIES = {
+        new ModCategory("All", ""),
+        new ModCategory("PvP", "combat"),
+        new ModCategory("Performance", "performance"),
+        new ModCategory("Visuals", "visuals"),
+        new ModCategory("HUD", "hud"),
+        new ModCategory("Utility", "utility"),
+        new ModCategory("Adventure", "adventure"),
+        new ModCategory("Magic", "magic"),
+        new ModCategory("Technology", "technology"),
+        new ModCategory("Storage", "storage"),
+        new ModCategory("Food", "food"),
+        new ModCategory("Decoration", "decoration"),
+        new ModCategory("Worldgen", "worldgen"),
+        new ModCategory("Misc", "miscellaneous"),
+    };
+
+    private static final String[] LOADERS = {"All", "Fabric", "Forge", "Quilt", "NeoForge"};
+    private static final int PAGE_SIZE = 20;
+
+    private JPanel sidebar;
+    private JPanel modListPanel;
+    private JPanel detailPanel;
+    private JTextField searchField;
+    private JComboBox<String> versionFilter;
+    private JComboBox<String> loaderFilter;
+    private JComboBox<String> sortFilter;
+    private JScrollPane modScrollPane;
+    private JLabel statusLabel;
+    private JProgressBar progressBar;
+    private JButton loadMoreBtn;
+    private JButton installToVersionBtn;
+    private JButton installLocalBtn;
+    private java.util.List<JToggleButton> categoryButtons;
+
+    private String currentCategory = "";
+    private String currentLoader = "";
+    private String currentQuery = "";
+    private String currentVersion = "";
+    private String currentSort = "relevance";
+    private int currentOffset = 0;
+    private boolean isLoading = false;
+    private List<ModrinthSearchResult.Hit> allHits = new ArrayList<>();
+    private Set<String> installedModSlugs = new HashSet<>();
+    private Set<String> installedModIds = new HashSet<>();
+    private ModrinthSearchResult.Hit selectedMod;
+    private javax.swing.Timer debounceTimer;
+
+    public ModsPanel(ThemeManager.Theme theme, String fontName) {
+        this.theme = theme;
+        this.fontName = fontName;
+        setLayout(new BorderLayout());
+        setBackground(theme.background);
+        scanInstalledMods();
+        buildUI();
+    }
+
+    public void refreshInstalledMods() {
+        scanInstalledMods();
+    }
+
+    private void scanInstalledMods() {
+        installedModSlugs.clear();
+        installedModIds.clear();
+        try {
+            String mcDir = ConfigManager.getMinecraftDirectory();
+            if (mcDir == null) return;
+            Path modsDir = Paths.get(mcDir, "mods");
+            if (Files.exists(modsDir)) {
+                try (var stream = Files.list(modsDir)) {
+                    stream.filter(p -> p.toString().endsWith(".jar"))
+                            .forEach(p -> installedModSlugs.add(p.getFileName().toString().toLowerCase()));
+                }
+                scanRegistryForIds(modsDir);
+            }
+            Path versionsDir = Paths.get(mcDir, "versions");
+            if (Files.exists(versionsDir)) {
+                try (var stream = Files.list(versionsDir)) {
+                    stream.filter(Files::isDirectory).forEach(versionDir -> {
+                        Path vMods = versionDir.resolve("mods");
+                        if (Files.exists(vMods)) {
+                            try (var vStream = Files.list(vMods)) {
+                                vStream.filter(p -> p.toString().endsWith(".jar"))
+                                        .forEach(p -> installedModSlugs.add(p.getFileName().toString().toLowerCase()));
+                            } catch (Exception ignored) {}
+                            scanRegistryForIds(vMods);
+                        }
+                    });
+                }
+            }
+        } catch (Exception e) {
+            NeoKitLogger.warning("Failed to scan installed mods: " + e.getMessage());
+        }
+    }
+
+    private void scanRegistryForIds(Path modsDir) {
+        try {
+            ModRegistry.scanAndRepair(modsDir);
+            for (ModRegistry.Entry e : ModRegistry.load(modsDir)) {
+                if (!e.getModId().isEmpty()) {
+                    installedModIds.add(e.getModId().toLowerCase(Locale.ROOT));
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private boolean isModInstalled(ModrinthSearchResult.Hit hit) {
+        if (hit.getSlug() != null) {
+            if (installedModSlugs.contains(hit.getSlug().toLowerCase(Locale.ROOT) + ".jar")) return true;
+            if (installedModIds.contains(hit.getSlug().toLowerCase(Locale.ROOT))) return true;
+        }
+        if (hit.getTitle() != null) {
+            String titleLower = hit.getTitle().toLowerCase().replaceAll("[^a-z0-9]", "");
+            for (String installed : installedModSlugs) {
+                String nameOnly = installed.replaceAll(".jar$", "").toLowerCase().replaceAll("[^a-z0-9]", "");
+                if (nameOnly.contains(titleLower) || titleLower.contains(nameOnly)) return true;
+            }
+        }
+        return false;
+    }
+
+    private void buildUI() {
+        JPanel mainArea = new JPanel(new BorderLayout());
+        mainArea.setOpaque(false);
+
+        mainArea.add(buildHeader(), BorderLayout.NORTH);
+        mainArea.add(buildCenter(), BorderLayout.CENTER);
+
+        sidebar = buildSidebar();
+
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sidebar, mainArea);
+        split.setBorder(null);
+        split.setDividerSize(1);
+        split.setResizeWeight(0);
+        split.setDividerLocation(UIScale.px(180));
+        split.setEnabled(false);
+        add(split, BorderLayout.CENTER);
+
+        loadVersions();
+        searchMods();
+    }
+
+    private JPanel buildSidebar() {
+        JPanel side = new JPanel(new BorderLayout());
+        side.setBackground(theme.panelBackground);
+        side.setBorder(UIScale.border(16, 8, 16, 8));
+
+        JLabel sideTitle = new JLabel("Categories");
+        UIFactory.style(sideTitle, fontName, Font.BOLD, 11);
+        sideTitle.setForeground(theme.textSecondary);
+        sideTitle.setBorder(UIScale.border(0, 10, 8, 0));
+        side.add(sideTitle, BorderLayout.NORTH);
+
+        JPanel btnPanel = new JPanel();
+        btnPanel.setLayout(new BoxLayout(btnPanel, BoxLayout.Y_AXIS));
+        btnPanel.setOpaque(false);
+        categoryButtons = new java.util.ArrayList<>();
+        ButtonGroup group = new ButtonGroup();
+
+        for (ModCategory cat : CATEGORIES) {
+            JToggleButton btn = new JToggleButton(cat.displayName);
+            UIFactory.style(btn, fontName, Font.PLAIN, 12);
+            btn.setFocusPainted(false);
+            btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            btn.setAlignmentX(Component.LEFT_ALIGNMENT);
+            btn.setMaximumSize(UIScale.dimMax(32));
+            btn.setBackground(theme.panelBackground);
+            btn.setForeground(theme.textSecondary);
+            btn.setBorder(UIScale.border(6, 10, 6, 10));
+            btn.setHorizontalAlignment(SwingConstants.LEFT);
+            if (cat.displayName.equals("All")) btn.setSelected(true);
+
+            btn.addActionListener(e -> {
+                for (JToggleButton b : categoryButtons) {
+                    b.setBackground(theme.panelBackground);
+                    b.setForeground(theme.textSecondary);
+                }
+                btn.setBackground(theme.accentColor);
+                btn.setForeground(Color.WHITE);
+                currentCategory = cat.tag;
+                currentOffset = 0;
+                allHits.clear();
+                selectedMod = null;
+                detailPanel.removeAll();
+                detailPanel.revalidate();
+                detailPanel.repaint();
+                searchMods();
+            });
+
+            group.add(btn);
+            categoryButtons.add(btn);
+            btnPanel.add(btn);
+        }
+
+        JScrollPane sideScroll = new JScrollPane(btnPanel);
+        sideScroll.setBorder(null);
+        sideScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        sideScroll.getVerticalScrollBar().setUnitIncrement(8);
+        sideScroll.getViewport().setBackground(theme.panelBackground);
+        side.add(sideScroll, BorderLayout.CENTER);
+
+        if (!categoryButtons.isEmpty()) {
+            JToggleButton allBtn = categoryButtons.get(0);
+            allBtn.setBackground(theme.accentColor);
+            allBtn.setForeground(Color.WHITE);
+        }
+
+        return side;
+    }
+
+    private JPanel buildHeader() {
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.setBorder(UIScale.border(20, 24, 0, 24));
+
+        JPanel titleRow = new JPanel(new BorderLayout(12, 0));
+        titleRow.setOpaque(false);
+
+        JLabel title = new JLabel("Mod Installer");
+        UIFactory.style(title, fontName, Font.BOLD, 20);
+        title.setForeground(theme.titleColor);
+        titleRow.add(title, BorderLayout.WEST);
+
+        JPanel headerButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        headerButtons.setOpaque(false);
+        installLocalBtn = UIFactory.createSecondaryButton("Install Local Mod", theme, fontName);
+        installLocalBtn.addActionListener(e -> installLocalMod());
+        headerButtons.add(installLocalBtn);
+        installToVersionBtn = UIFactory.createSecondaryButton("Install to Version", theme, fontName);
+        installToVersionBtn.addActionListener(e -> showVersionPickerDialog());
+        headerButtons.add(installToVersionBtn);
+        titleRow.add(headerButtons, BorderLayout.EAST);
+
+        header.add(titleRow, BorderLayout.NORTH);
+
+        JPanel filterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 12));
+        filterBar.setOpaque(false);
+
+        searchField = new JTextField(14);
+        UIFactory.style(searchField, fontName, Font.PLAIN, 13);
+        searchField.setBackground(theme.comboBoxBackground);
+        searchField.setForeground(theme.textPrimary);
+        searchField.setCaretColor(theme.textPrimary);
+        searchField.setBorder(BorderFactory.createCompoundBorder(
+                new UIFactory.RoundedBorder(theme.borderColor, 1, 6),
+                UIScale.border(7, 12, 7, 12)));
+        searchField.putClientProperty("JTextField.placeholderText", "Search mods...");
+        searchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            private void trigger() {
+                if (debounceTimer != null) debounceTimer.stop();
+                debounceTimer = new javax.swing.Timer(400, e -> {
+                    currentQuery = searchField.getText().trim();
+                    currentOffset = 0;
+                    allHits.clear();
+                    searchMods();
+                });
+                debounceTimer.setRepeats(false);
+                debounceTimer.start();
+            }
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { trigger(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { trigger(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { trigger(); }
+        });
+        searchField.addKeyListener(new KeyAdapter() {
+            @Override public void keyReleased(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_ENTER) {
+                    if (debounceTimer != null) debounceTimer.stop();
+                    currentQuery = searchField.getText().trim();
+                    currentOffset = 0;
+                    allHits.clear();
+                    searchMods();
+                }
+            }
+        });
+        filterBar.add(searchField);
+
+        versionFilter = new JComboBox<>(new String[]{"All Versions"});
+        UIFactory.style(versionFilter, fontName, Font.PLAIN, 12);
+        versionFilter.setBackground(theme.comboBoxBackground);
+        versionFilter.setForeground(theme.textPrimary);
+        versionFilter.addActionListener(e -> {
+            String selected = (String) versionFilter.getSelectedItem();
+            currentVersion = "All Versions".equals(selected) ? "" : selected;
+            currentOffset = 0;
+            allHits.clear();
+            searchMods();
+        });
+        filterBar.add(versionFilter);
+
+        loaderFilter = new JComboBox<>(LOADERS);
+        UIFactory.style(loaderFilter, fontName, Font.PLAIN, 12);
+        loaderFilter.setBackground(theme.comboBoxBackground);
+        loaderFilter.setForeground(theme.textPrimary);
+        loaderFilter.addActionListener(e -> {
+            String selected = (String) loaderFilter.getSelectedItem();
+            currentLoader = "All".equals(selected) ? "" : selected.toLowerCase(Locale.ROOT);
+            currentOffset = 0;
+            allHits.clear();
+            searchMods();
+        });
+        filterBar.add(loaderFilter);
+
+        sortFilter = new JComboBox<>(new String[]{"Relevance", "Downloads", "Newest", "Updated"});
+        UIFactory.style(sortFilter, fontName, Font.PLAIN, 12);
+        sortFilter.setBackground(theme.comboBoxBackground);
+        sortFilter.setForeground(theme.textPrimary);
+        sortFilter.addActionListener(e -> {
+            String selected = (String) sortFilter.getSelectedItem();
+            currentSort = selected != null ? selected.toLowerCase() : "relevance";
+            currentOffset = 0;
+            allHits.clear();
+            searchMods();
+        });
+        filterBar.add(sortFilter);
+
+        header.add(filterBar, BorderLayout.SOUTH);
+        return header;
+    }
+
+    private JPanel buildCenter() {
+        JPanel center = new JPanel(new BorderLayout());
+        center.setOpaque(false);
+
+        modListPanel = new JPanel();
+        modListPanel.setLayout(new BoxLayout(modListPanel, BoxLayout.Y_AXIS));
+        modListPanel.setOpaque(false);
+
+        modScrollPane = new JScrollPane(modListPanel);
+        modScrollPane.setBorder(null);
+        modScrollPane.getVerticalScrollBar().setUnitIncrement(16);
+        modScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        modScrollPane.getViewport().setBackground(theme.background);
+
+        JPanel bottomPanel = new JPanel(new BorderLayout());
+        bottomPanel.setOpaque(false);
+        bottomPanel.setBorder(UIScale.border(8, 0, 12, 0));
+
+        JPanel statusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        statusPanel.setOpaque(false);
+        statusLabel = new JLabel("Browse mods by category");
+        UIFactory.style(statusLabel, fontName, Font.PLAIN, 12);
+        statusLabel.setForeground(theme.textSecondary);
+        statusPanel.add(statusLabel);
+
+        progressBar = new JProgressBar();
+        progressBar.setIndeterminate(true);
+        progressBar.setVisible(false);
+        progressBar.setPreferredSize(UIScale.dim(80, 3));
+        statusPanel.add(progressBar);
+        bottomPanel.add(statusPanel, BorderLayout.WEST);
+
+        loadMoreBtn = UIFactory.createSecondaryButton("Load More", theme, fontName);
+        loadMoreBtn.setVisible(false);
+        loadMoreBtn.addActionListener(e -> {
+            currentOffset += PAGE_SIZE;
+            searchMods(true);
+        });
+        bottomPanel.add(loadMoreBtn, BorderLayout.EAST);
+
+        detailPanel = new JPanel(new BorderLayout());
+        detailPanel.setOpaque(false);
+        detailPanel.setBorder(UIScale.border(8, 0, 0, 0));
+
+        JPanel listArea = new JPanel(new BorderLayout());
+        listArea.setOpaque(false);
+        listArea.add(modScrollPane, BorderLayout.CENTER);
+        listArea.add(bottomPanel, BorderLayout.SOUTH);
+
+        JSplitPane verticalSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, listArea, detailPanel);
+        verticalSplit.setBorder(null);
+        verticalSplit.setDividerSize(1);
+        verticalSplit.setResizeWeight(1);
+        verticalSplit.setDividerLocation(UIScale.px(400));
+        verticalSplit.setEnabled(false);
+        center.add(verticalSplit, BorderLayout.CENTER);
+
+        return center;
+    }
+
+    private void loadVersions() {
+        versionFilter.removeAllItems();
+        versionFilter.addItem("All Versions");
+        getInstalledBaseVersions().stream()
+                .sorted()
+                .forEach(versionFilter::addItem);
+        if (!currentVersion.isEmpty()) {
+            for (int i = 0; i < versionFilter.getItemCount(); i++) {
+                if (versionFilter.getItemAt(i).equals(currentVersion)) {
+                    versionFilter.setSelectedIndex(i);
+                    break;
+                }
+            }
+        }
+    }
+
+    private void searchMods() { searchMods(false); }
+
+    private void searchMods(boolean append) {
+        if (isLoading) return;
+        isLoading = true;
+        progressBar.setVisible(true);
+        if (!append) { modListPanel.removeAll(); statusLabel.setText("Searching..."); }
+        loadMoreBtn.setVisible(false);
+
+        ModrinthApi.searchMods(currentQuery, currentLoader, currentVersion, currentCategory, currentSort, PAGE_SIZE, currentOffset)
+                .thenAcceptAsync(result -> {
+                    SwingUtilities.invokeLater(() -> {
+                        isLoading = false;
+                        progressBar.setVisible(false);
+                        if (result.getHits() != null) {
+                            allHits.addAll(result.getHits());
+                            for (ModrinthSearchResult.Hit hit : result.getHits()) {
+                                modListPanel.add(createModRow(hit));
+                                modListPanel.add(Box.createVerticalStrut(UIScale.px(4)));
+                            }
+                        }
+                        int total = allHits.size();
+                        int totalHits = result.getTotalHits();
+                        statusLabel.setText(total + " of " + totalHits + " mods" +
+                                (isModInstalled(result) ? "  \u2022  " + countInstalledAmongHits(allHits) + " installed" : ""));
+                        loadMoreBtn.setVisible(total < totalHits);
+                        modListPanel.revalidate();
+                        modListPanel.repaint();
+                    });
+                }, javax.swing.SwingUtilities::invokeLater)
+                .exceptionally(ex -> {
+                    SwingUtilities.invokeLater(() -> {
+                        isLoading = false;
+                        progressBar.setVisible(false);
+                        statusLabel.setText("Error: " + ex.getMessage());
+                    });
+                    return null;
+                });
+    }
+
+    private int countInstalledAmongHits(List<ModrinthSearchResult.Hit> hits) {
+        int count = 0;
+        for (ModrinthSearchResult.Hit h : hits) { if (isModInstalled(h)) count++; }
+        return count;
+    }
+
+    private boolean isModInstalled(ModrinthSearchResult result) {
+        return result != null && result.getHits() != null &&
+                result.getHits().stream().anyMatch(this::isModInstalled);
+    }
+
+    private JPanel createModRow(ModrinthSearchResult.Hit hit) {
+        JPanel row = new JPanel(new BorderLayout(10, 0));
+        row.setBackground(theme.cardBackground);
+        row.setBorder(BorderFactory.createCompoundBorder(
+                new UIFactory.RoundedBorder(theme.borderColor, 1, 8),
+                UIScale.border(8, 10, 8, 10)));
+        row.setMaximumSize(UIScale.dimMax(56));
+        row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        JLabel iconLabel = new JLabel();
+        iconLabel.setPreferredSize(UIScale.dim(36, 36));
+        iconLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        if (hit.getIconUrl() != null && !hit.getIconUrl().isEmpty()) {
+            loadModIcon(hit.getIconUrl(), iconLabel);
+        } else {
+            iconLabel.setIcon(IconGenerator.getIcon(IconGenerator.Icon.MODS, UIScale.px(28), theme.subtleText));
+        }
+        row.add(iconLabel, BorderLayout.WEST);
+
+        JPanel info = new JPanel();
+        info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
+        info.setOpaque(false);
+
+        JLabel nameLabel = new JLabel(hit.getTitle());
+        UIFactory.style(nameLabel, fontName, Font.BOLD, 12);
+        nameLabel.setForeground(theme.textPrimary);
+        nameLabel.putClientProperty("normalFg", theme.textPrimary);
+        nameLabel.putClientProperty("hoverFg", theme.textHover);
+        info.add(nameLabel);
+
+        String detail = truncate(hit.getDescription(), 80);
+        if (!detail.isEmpty()) {
+            JLabel descLabel = new JLabel(detail);
+            UIFactory.style(descLabel, fontName, Font.PLAIN, 10);
+            descLabel.setForeground(theme.textSecondary);
+            descLabel.putClientProperty("normalFg", theme.textSecondary);
+            descLabel.putClientProperty("hoverFg", theme.textHover);
+            info.add(Box.createVerticalStrut(UIScale.px(1)));
+            info.add(descLabel);
+        }
+
+        row.add(info, BorderLayout.CENTER);
+
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        right.setOpaque(false);
+
+        boolean installed = isModInstalled(hit);
+        if (installed) {
+            JLabel badge = new JLabel("Installed");
+            UIFactory.style(badge, fontName, Font.BOLD, 8);
+            badge.setForeground(theme.successColor);
+            badge.setBorder(BorderFactory.createCompoundBorder(
+                    new UIFactory.RoundedBorder(theme.successColor, 1, 3),
+                    UIScale.border(1, 5, 1, 5)));
+            right.add(badge);
+        }
+
+        String downloads = formatDownloads(hit.getDownloads());
+        JLabel dlLabel = new JLabel(downloads + " dl");
+        UIFactory.style(dlLabel, fontName, Font.PLAIN, 9);
+        dlLabel.setForeground(theme.textDisabled);
+        right.add(dlLabel);
+
+        row.add(right, BorderLayout.EAST);
+
+        row.addMouseListener(new MouseAdapter() {
+            @Override public void mouseEntered(MouseEvent e) {
+                UIFactory.fadeBackground(row, theme.cardBackground, theme.listHoverBackground);
+                UIFactory.fadeForeground(nameLabel, theme.textPrimary, theme.textHover);
+                if (descLabel != null) UIFactory.fadeForeground(descLabel, theme.textSecondary, theme.textHover);
+            }
+            @Override public void mouseExited(MouseEvent e) {
+                UIFactory.fadeBackground(row, theme.listHoverBackground, theme.cardBackground);
+                UIFactory.fadeForeground(nameLabel, theme.textHover, theme.textPrimary);
+                if (descLabel != null) UIFactory.fadeForeground(descLabel, theme.textHover, theme.textSecondary);
+            }
+            @Override public void mouseClicked(MouseEvent e) {
+                selectMod(hit);
+            }
+        });
+
+        return row;
+    }
+
+    private JLabel descLabel;
+
+    private void selectMod(ModrinthSearchResult.Hit hit) {
+        selectedMod = hit;
+        detailPanel.removeAll();
+        detailPanel.setBackground(theme.panelBackground);
+        detailPanel.setBorder(UIScale.border(12, 16, 12, 16));
+
+        JPanel detail = new JPanel(new BorderLayout(12, 0));
+        detail.setOpaque(false);
+
+        JLabel iconLabel = new JLabel();
+        iconLabel.setPreferredSize(UIScale.dim(48, 48));
+        iconLabel.setVerticalAlignment(SwingConstants.TOP);
+        if (hit.getIconUrl() != null && !hit.getIconUrl().isEmpty()) {
+            loadModIconLarge(hit.getIconUrl(), iconLabel);
+        } else {
+            iconLabel.setIcon(IconGenerator.getIcon(IconGenerator.Icon.MODS, UIScale.px(40), theme.subtleText));
+        }
+        detail.add(iconLabel, BorderLayout.WEST);
+
+        JPanel textArea = new JPanel();
+        textArea.setLayout(new BoxLayout(textArea, BoxLayout.Y_AXIS));
+        textArea.setOpaque(false);
+
+        JPanel titleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        titleRow.setOpaque(false);
+        JLabel titleLabel = new JLabel(hit.getTitle());
+        UIFactory.style(titleLabel, fontName, Font.BOLD, 14);
+        titleLabel.setForeground(theme.textPrimary);
+        titleRow.add(titleLabel);
+
+        boolean installed = isModInstalled(hit);
+        if (installed) {
+            JLabel badge = new JLabel("Installed");
+            UIFactory.style(badge, fontName, Font.BOLD, 8);
+            badge.setForeground(theme.successColor);
+            badge.setBorder(BorderFactory.createCompoundBorder(
+                    new UIFactory.RoundedBorder(theme.successColor, 1, 3),
+                    UIScale.border(1, 5, 1, 5)));
+            titleRow.add(badge);
+        }
+        textArea.add(titleRow);
+
+        JLabel authorLabel = new JLabel("");
+        UIFactory.style(authorLabel, fontName, Font.PLAIN, 10);
+        authorLabel.setForeground(theme.textSecondary);
+        textArea.add(authorLabel);
+
+        JLabel descLabel = new JLabel("<html><body style='width:300px'>" + hit.getDescription() + "</body></html>");
+        UIFactory.style(descLabel, fontName, Font.PLAIN, 11);
+        descLabel.setForeground(theme.textSecondary);
+        textArea.add(Box.createVerticalStrut(UIScale.px(4)));
+        textArea.add(descLabel);
+
+        JPanel metaRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        metaRow.setOpaque(false);
+
+        if (hit.getLoaders() != null && !hit.getLoaders().isEmpty()) {
+            String l = hit.getLoaders().stream().map(s -> s.substring(0, 1).toUpperCase() + s.substring(1))
+                    .collect(Collectors.joining(", "));
+            JLabel lc = new JLabel(l);
+            UIFactory.style(lc, fontName, Font.PLAIN, 9);
+            lc.setForeground(theme.textSecondary);
+            lc.setBorder(BorderFactory.createCompoundBorder(
+                    new UIFactory.RoundedBorder(theme.borderColor, 1, 3),
+                    UIScale.border(1, 5, 1, 5)));
+            metaRow.add(lc);
+        }
+
+        JLabel dlLabel = new JLabel(formatDownloads(hit.getDownloads()) + " downloads");
+        UIFactory.style(dlLabel, fontName, Font.PLAIN, 9);
+        dlLabel.setForeground(theme.textSecondary);
+        metaRow.add(dlLabel);
+
+        textArea.add(Box.createVerticalStrut(UIScale.px(2)));
+        textArea.add(metaRow);
+        detail.add(textArea, BorderLayout.CENTER);
+
+        JPanel actionCol = new JPanel();
+        actionCol.setLayout(new BoxLayout(actionCol, BoxLayout.Y_AXIS));
+        actionCol.setOpaque(false);
+
+        JButton installBtn = UIFactory.createAccentButton("Install", theme, fontName);
+        installBtn.setMaximumSize(UIScale.dim(90, 28));
+        installBtn.addActionListener(e -> showVersionsForInstall(hit));
+        actionCol.add(installBtn);
+
+        if (hit.getSlug() != null) {
+            actionCol.add(Box.createVerticalStrut(UIScale.px(4)));
+            JButton pageBtn = new JButton("Open Page");
+            UIFactory.style(pageBtn, fontName, Font.PLAIN, 10);
+            pageBtn.setForeground(theme.textSecondary);
+            pageBtn.setBackground(theme.comboBoxBackground);
+            pageBtn.setFocusPainted(false);
+            pageBtn.setBorder(BorderFactory.createCompoundBorder(
+                    new UIFactory.RoundedBorder(theme.borderColor, 1, 5),
+                    UIScale.border(4, 10, 4, 10)));
+            pageBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            pageBtn.setMaximumSize(UIScale.dim(90, 24));
+            pageBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+            pageBtn.addActionListener(e -> {
+                try { Desktop.getDesktop().browse(new java.net.URI("https://modrinth.com/mod/" + hit.getSlug())); }
+                catch (Exception ex) { NeoKitLogger.error("Failed to open URL", ex); }
+            });
+            actionCol.add(pageBtn);
+        }
+
+        detail.add(actionCol, BorderLayout.EAST);
+
+        detailPanel.removeAll();
+        JScrollPane detailScroll = new JScrollPane(detail);
+        detailScroll.setBorder(null);
+        detailScroll.getVerticalScrollBar().setUnitIncrement(16);
+        detailScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        detailPanel.add(detailScroll, BorderLayout.CENTER);
+        detailPanel.revalidate();
+        detailPanel.repaint();
+
+        JSplitPane parent = (JSplitPane) detailPanel.getParent();
+        if (parent != null) parent.setDividerLocation(UIScale.px(320));
+    }
+
+    private void showVersionsForInstall(ModrinthSearchResult.Hit hit) {
+        JDialog dialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), "Install " + hit.getTitle(), true);
+        dialog.setSize(UIScale.dim(480, 400));
+        dialog.setLocationRelativeTo(this);
+        ThemeManager.applyTheme(dialog);
+        ThemeManager.Theme dlgTheme = ThemeManager.getCurrentTheme();
+
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(dlgTheme.background);
+        panel.setBorder(UIScale.border(16, 16, 16, 16));
+
+        JLabel title = new JLabel("Select a version to install");
+        UIFactory.style(title, fontName, Font.BOLD, 14);
+        title.setForeground(dlgTheme.textPrimary);
+        panel.add(title, BorderLayout.NORTH);
+
+        JPanel listPanel = new JPanel();
+        listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
+        listPanel.setOpaque(false);
+
+        JScrollPane listScroll = new JScrollPane(listPanel);
+        listScroll.setBorder(null);
+        listScroll.getViewport().setBackground(dlgTheme.background);
+        panel.add(listScroll, BorderLayout.CENTER);
+
+        dialog.setContentPane(panel);
+
+        JPanel loadingPanel = new JPanel();
+        loadingPanel.setLayout(new BoxLayout(loadingPanel, BoxLayout.Y_AXIS));
+        loadingPanel.setOpaque(false);
+        JLabel loading = new JLabel("Loading versions...");
+        UIFactory.style(loading, fontName, Font.PLAIN, 12);
+        loading.setForeground(dlgTheme.textSecondary);
+        loadingPanel.add(loading);
+        loadingPanel.add(Box.createVerticalStrut(UIScale.px(8)));
+        JProgressBar loadingBar = new JProgressBar();
+        loadingBar.setIndeterminate(true);
+        loadingBar.setPreferredSize(UIScale.dim(200, 6));
+        loadingBar.setBorderPainted(false);
+        loadingBar.setAlignmentX(Component.LEFT_ALIGNMENT);
+        loadingPanel.add(loadingBar);
+        listPanel.add(loadingPanel);
+
+        String loader = currentLoader.isEmpty() ? null : currentLoader;
+        String version = currentVersion.isEmpty() ? null : currentVersion;
+
+        ModrinthApi.getProjectVersions(hit.getSlug(), loader, version)
+                .orTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                .exceptionally(ex -> {
+                    NeoKitLogger.warning("Failed to load versions for " + hit.getSlug() + ": " + ex.getMessage());
+                    return java.util.Collections.emptyList();
+                })
+                .thenAcceptAsync(versions -> {
+                    SwingUtilities.invokeLater(() -> {
+                        List<ModrinthVersion> sorted = new ArrayList<>(versions);
+                        sorted.sort(Comparator.comparing(ModrinthVersion::getDatePublished,
+                                Comparator.nullsLast(Comparator.reverseOrder())));
+                        listPanel.removeAll();
+                        if (sorted.isEmpty()) {
+                            JLabel empty = new JLabel("No versions available");
+                            UIFactory.style(empty, fontName, Font.PLAIN, 12);
+                            empty.setForeground(dlgTheme.textSecondary);
+                            listPanel.add(empty);
+                        } else {
+                            AtomicInteger shown = new AtomicInteger(0);
+                            JButton loadMoreBtn = UIFactory.createSmallButton("Load older versions", dlgTheme, fontName, null);
+                            loadMoreBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
+                            loadMoreBtn.addActionListener(e -> {
+                                renderVersionBatch(sorted, shown.get(), 40, listPanel, hit, dialog, dlgTheme, loadMoreBtn, shown);
+                            });
+                            renderVersionBatch(sorted, 0, 40, listPanel, hit, dialog, dlgTheme, loadMoreBtn, shown);
+                        }
+                        listPanel.revalidate();
+                        listPanel.repaint();
+                    });
+                }, javax.swing.SwingUtilities::invokeLater);
+
+        dialog.setVisible(true);
+    }
+
+    private void renderVersionBatch(List<ModrinthVersion> sorted, int start, int count,
+                                    JPanel listPanel, ModrinthSearchResult.Hit hit, JDialog dialog,
+                                    ThemeManager.Theme dlgTheme, JButton loadMoreBtn, AtomicInteger shown) {
+        int end = Math.min(start + count, sorted.size());
+        for (int i = start; i < end; i++) {
+            listPanel.add(createVersionRow(sorted.get(i), hit, dialog, dlgTheme));
+            listPanel.add(Box.createVerticalStrut(UIScale.px(4)));
+        }
+        shown.set(end);
+        listPanel.remove(loadMoreBtn);
+        if (end < sorted.size()) {
+            listPanel.add(Box.createVerticalStrut(UIScale.px(2)));
+            listPanel.add(loadMoreBtn);
+        }
+        listPanel.revalidate();
+        listPanel.repaint();
+    }
+
+    private JPanel createVersionRow(ModrinthVersion ver, ModrinthSearchResult.Hit hit, JDialog parentDialog, ThemeManager.Theme dlgTheme) {
+        JPanel row = new JPanel(new BorderLayout(10, 0));
+        row.setBackground(dlgTheme.cardBackground);
+        row.setBorder(BorderFactory.createCompoundBorder(
+                new UIFactory.RoundedBorder(dlgTheme.borderColor, 1, 6),
+                UIScale.border(8, 10, 8, 10)));
+        row.setMaximumSize(UIScale.dimMax(48));
+
+        JPanel infoPanel = new JPanel();
+        infoPanel.setLayout(new BoxLayout(infoPanel, BoxLayout.Y_AXIS));
+        infoPanel.setOpaque(false);
+
+        JLabel nameLabel = new JLabel(ver.getName() + " (" + ver.getVersionNumber() + ")");
+        UIFactory.style(nameLabel, fontName, Font.BOLD, 11);
+        nameLabel.setForeground(dlgTheme.textPrimary);
+        infoPanel.add(nameLabel);
+
+        String meta = String.join(", ", ver.getLoaders()) + " | " +
+                String.join(", ", ver.getGameVersions().subList(0, Math.min(2, ver.getGameVersions().size())));
+        JLabel metaLabel = new JLabel(meta);
+        UIFactory.style(metaLabel, fontName, Font.PLAIN, 9);
+        metaLabel.setForeground(dlgTheme.textSecondary);
+        infoPanel.add(metaLabel);
+
+        row.add(infoPanel, BorderLayout.CENTER);
+
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        right.setOpaque(false);
+
+        if (ver.getFiles() != null && !ver.getFiles().isEmpty()) {
+            ModrinthVersion.ModFile primary = ver.getFiles().stream()
+                    .filter(ModrinthVersion.ModFile::isPrimary).findFirst().orElse(ver.getFiles().get(0));
+            long sz = primary.getSize();
+            String sizeStr = sz > 1024 * 1024 ? String.format("%.1f MB", sz / (1024.0 * 1024))
+                    : String.format("%.0f KB", sz / 1024.0);
+            JLabel sizeLabel = new JLabel(sizeStr);
+            UIFactory.style(sizeLabel, fontName, Font.PLAIN, 9);
+            sizeLabel.setForeground(dlgTheme.textSecondary);
+            right.add(sizeLabel);
+        }
+
+        JButton installBtn = new JButton("Install");
+        UIFactory.style(installBtn, fontName, Font.BOLD, 10);
+        installBtn.setForeground(Color.WHITE);
+        installBtn.setBackground(dlgTheme.accentColor);
+        installBtn.setFocusPainted(false);
+        installBtn.setBorder(UIScale.border(4, 12, 4, 12));
+        installBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        installBtn.addActionListener(e -> {
+            installMod(ver, hit, parentDialog);
+            parentDialog.dispose();
+        });
+        right.add(installBtn);
+
+        row.add(right, BorderLayout.EAST);
+        return row;
+    }
+
+    private void installMod(ModrinthVersion ver, ModrinthSearchResult.Hit hit, JDialog parentDialog) {
+        if (ver.getFiles() == null || ver.getFiles().isEmpty()) {
+            JOptionPane.showMessageDialog(parentDialog, "No files available", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        String mcDir = ConfigManager.getMinecraftDirectory();
+        Path versionsDir = Paths.get(mcDir, "versions");
+        List<String> versionDirs = new ArrayList<>();
+        if (Files.exists(versionsDir)) {
+            try (var stream = Files.list(versionsDir)) {
+                versionDirs = stream.filter(Files::isDirectory).map(p -> p.getFileName().toString()).sorted().collect(Collectors.toList());
+            } catch (Exception ignored) {}
+        }
+        String[] options;
+        if (versionDirs.isEmpty()) {
+            options = new String[]{"Global mods/"};
+        } else {
+            options = new String[versionDirs.size() + 1];
+            for (int i = 0; i < versionDirs.size(); i++) options[i] = versionDirs.get(i);
+            options[versionDirs.size()] = "Global mods/";
+        }
+        String target = (String) JOptionPane.showInputDialog(parentDialog,
+                "Install " + ver.getName() + " to:", "Select Target",
+                JOptionPane.QUESTION_MESSAGE, null, options, options[options.length - 1]);
+        if (target == null) return;
+        Path mcDirPath = Paths.get(mcDir);
+        ModrinthVersion.ModFile primary = ver.getFiles().stream()
+                .filter(ModrinthVersion.ModFile::isPrimary).findFirst().orElse(ver.getFiles().get(0));
+
+        if ("Global mods/".equals(target)) {
+            List<String> modLoaders = ver.getLoaders();
+            boolean wantsFabric = modLoaders.contains("fabric");
+            if (wantsFabric && !FabricManager.hasFabricVersion(mcDirPath)) {
+                int choice = JOptionPane.showConfirmDialog(parentDialog,
+                        "No Fabric version is installed.\nFabric mods (e.g. ModMenu) only load in a Fabric version.\n\nInstall into the global mods folder anyway?",
+                        "No Fabric Version", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                if (choice != JOptionPane.YES_OPTION) return;
+            }
+            finishInstallTo(ver, hit, primary, parentDialog, mcDirPath.resolve("mods"), target);
+            return;
+        }
+
+        List<String> modLoaders = ver.getLoaders();
+        boolean wantsFabric = modLoaders.contains("fabric");
+        boolean wantsForge = modLoaders.contains("forge");
+        boolean loadersUnknown = modLoaders.isEmpty();
+        String targetLoader = LoaderManager.getLoaderNameFromVersion(target);
+        boolean targetIsFabric = FabricManager.isFabricVersion(target, mcDirPath);
+        boolean targetIsForge = "forge".equals(targetLoader);
+
+        if ((wantsForge && targetIsForge) || (wantsFabric && targetIsFabric)
+                || (wantsForge && wantsFabric && (targetIsForge || targetIsFabric))
+                || loadersUnknown) {
+            finishInstallTo(ver, hit, primary, parentDialog, versionsDir.resolve(target).resolve("mods"), target);
+            return;
+        }
+
+        if (wantsForge && !wantsFabric) {
+            int choice = JOptionPane.showConfirmDialog(parentDialog,
+                    "Version \"" + target + "\" has no Forge loader installed.\n" + ver.getName()
+                            + " is a Forge mod and needs a Forge version.\n\nInstall into the global mods folder instead?",
+                    "Forge Required", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (choice != JOptionPane.YES_OPTION) return;
+            finishInstallTo(ver, hit, primary, parentDialog, mcDirPath.resolve("mods"), "Global mods/");
+            return;
+        }
+
+        if (targetIsForge || target.endsWith("-OptiFine")) {
+            int choice = JOptionPane.showConfirmDialog(parentDialog,
+                    "Version \"" + target + "\" has no Fabric loader installed.\nFabric mods cannot load there.\n\nInstall into the global mods folder instead?",
+                    "Fabric Required", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (choice != JOptionPane.YES_OPTION) return;
+            finishInstallTo(ver, hit, primary, parentDialog, mcDirPath.resolve("mods"), "Global mods/");
+            return;
+        }
+
+        int choice = JOptionPane.showConfirmDialog(parentDialog,
+                "Version \"" + target + "\" has no Fabric loader installed.\nFabric mods (e.g. ModMenu) cannot load in a vanilla version.\n\nInstall Fabric for \"" + target + "\" now?",
+                "Fabric Required", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (choice != JOptionPane.YES_OPTION) return;
+        installFabricFor(target, parentDialog, fabricId ->
+                finishInstallTo(ver, hit, primary, parentDialog, versionsDir.resolve(fabricId).resolve("mods"), fabricId));
+    }
+
+    private void finishInstallTo(ModrinthVersion ver, ModrinthSearchResult.Hit hit, ModrinthVersion.ModFile primary,
+                                 JDialog parentDialog, Path modsDir, String target) {
+        Path targetPath = modsDir.resolve(primary.getFilename());
+        showInstallProgress(ver, hit, primary, targetPath, target);
+    }
+
+    private void installFabricFor(String baseVersion, JDialog parentDialog, java.util.function.Consumer<String> onReady) {
+        JDialog progressDialog = new JDialog(parentDialog, "Installing Fabric Loader...", true);
+        progressDialog.setSize(UIScale.dim(420, 200));
+        progressDialog.setLocationRelativeTo(parentDialog);
+        progressDialog.setResizable(false);
+        ThemeManager.applyTheme(progressDialog);
+        ThemeManager.Theme dlgTheme = ThemeManager.getCurrentTheme();
+
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
+        panel.setBackground(dlgTheme.background);
+        panel.setBorder(UIScale.border(20, 20, 20, 20));
+
+        JLabel title = new JLabel("Installing Fabric Loader");
+        UIFactory.style(title, fontName, Font.BOLD, 14);
+        title.setForeground(dlgTheme.textPrimary);
+        panel.add(title, BorderLayout.NORTH);
+
+        JPanel mid = new JPanel(new BorderLayout(0, 8));
+        mid.setOpaque(false);
+        JLabel sub = new JLabel("Preparing \"" + baseVersion + "-fabric\" from meta.fabricmc.net...");
+        UIFactory.style(sub, fontName, Font.PLAIN, 11);
+        sub.setForeground(dlgTheme.textSecondary);
+        mid.add(sub, BorderLayout.NORTH);
+        JProgressBar bar = new JProgressBar();
+        bar.setIndeterminate(true);
+        bar.setStringPainted(true);
+        UIFactory.style(bar, fontName, Font.PLAIN, 11);
+        mid.add(bar, BorderLayout.SOUTH);
+        panel.add(mid, BorderLayout.CENTER);
+
+        progressDialog.setContentPane(panel);
+
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                Path mcDir = Paths.get(ConfigManager.getMinecraftDirectory());
+                return FabricManager.prepareFabricVersion(baseVersion, mcDir);
+            } catch (Exception e) {
+                NeoKitLogger.error("Failed to install Fabric for " + baseVersion, e);
+                return null;
+            }
+        }).orTimeout(10, java.util.concurrent.TimeUnit.MINUTES)
+                .exceptionally(ex -> {
+                    NeoKitLogger.warning("Fabric installation timed out for " + baseVersion);
+                    return null;
+                }).thenAcceptAsync(fabricId -> {
+            progressDialog.dispose();
+            if (fabricId != null) {
+                onReady.accept(fabricId);
+            } else {
+                JOptionPane.showMessageDialog(parentDialog,
+                        "Failed to install Fabric for \"" + baseVersion + "\".\nCheck the launcher log for details.",
+                        "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        }, javax.swing.SwingUtilities::invokeLater);
+
+        progressDialog.setVisible(true);
+    }
+
+    private void showInstallProgress(ModrinthVersion ver, ModrinthSearchResult.Hit hit,
+                                     ModrinthVersion.ModFile primary, Path targetPath, String target) {
+        JDialog progressDialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this),
+                "Installing " + hit.getTitle(), true);
+        progressDialog.setSize(UIScale.dim(480, 260));
+        progressDialog.setLocationRelativeTo(this);
+        progressDialog.setResizable(false);
+        ThemeManager.applyTheme(progressDialog);
+        ThemeManager.Theme dlgTheme = ThemeManager.getCurrentTheme();
+
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
+        panel.setBackground(dlgTheme.background);
+        panel.setBorder(UIScale.border(20, 20, 20, 20));
+
+        JLabel title = new JLabel("Installing " + hit.getTitle());
+        UIFactory.style(title, fontName, Font.BOLD, 14);
+        title.setForeground(dlgTheme.textPrimary);
+        panel.add(title, BorderLayout.NORTH);
+
+        JPanel infoPanel = new JPanel();
+        infoPanel.setLayout(new BoxLayout(infoPanel, BoxLayout.Y_AXIS));
+        infoPanel.setOpaque(false);
+
+        JLabel fileLabel = new JLabel(primary.getFilename());
+        UIFactory.style(fileLabel, fontName, Font.PLAIN, 11);
+        fileLabel.setForeground(dlgTheme.textSecondary);
+        infoPanel.add(fileLabel);
+
+        JLabel targetLabel = new JLabel("to " + target);
+        UIFactory.style(targetLabel, fontName, Font.PLAIN, 11);
+        targetLabel.setForeground(dlgTheme.textSecondary);
+        infoPanel.add(targetLabel);
+
+        infoPanel.add(Box.createVerticalStrut(UIScale.px(8)));
+
+        JProgressBar bar = new JProgressBar(0, 100);
+        bar.setValue(0);
+        bar.setIndeterminate(true);
+        bar.setStringPainted(true);
+        UIFactory.style(bar, fontName, Font.PLAIN, 11);
+        infoPanel.add(bar);
+
+        infoPanel.add(Box.createVerticalStrut(UIScale.px(4)));
+
+        JLabel statusLabel = new JLabel("Preparing download...");
+        UIFactory.style(statusLabel, fontName, Font.PLAIN, 11);
+        statusLabel.setForeground(dlgTheme.textSecondary);
+        infoPanel.add(statusLabel);
+
+        panel.add(infoPanel, BorderLayout.CENTER);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        JButton cancelBtn = UIFactory.createSmallButton("Cancel", dlgTheme, fontName, null);
+        actions.add(cancelBtn);
+        panel.add(actions, BorderLayout.SOUTH);
+
+        progressDialog.setContentPane(panel);
+
+        AtomicBoolean cancelled = new AtomicBoolean(false);
+        AtomicLong lastUpdate = new AtomicLong(0);
+        AtomicLong knownTotal = new AtomicLong(primary.getSize());
+        AtomicLong downloaded = new AtomicLong(0);
+
+        cancelBtn.addActionListener(e -> cancelled.set(true));
+
+        String expectedSha1 = primary.getHashes() != null ? primary.getHashes().get("sha1") : null;
+        ModrinthApi.downloadFile(primary.getUrl(), targetPath, (d, total) -> {
+            if (cancelled.get()) return false;
+            if (total > 0) knownTotal.set(total);
+            downloaded.set(d);
+            long now = System.currentTimeMillis();
+            if (now - lastUpdate.get() < 80) return true;
+            lastUpdate.set(now);
+            SwingUtilities.invokeLater(() -> {
+                long t = knownTotal.get();
+                long dd = downloaded.get();
+                if (t > 0) {
+                    bar.setIndeterminate(false);
+                    int pct = (int) ((dd * 100) / t);
+                    bar.setValue(Math.min(100, pct));
+                    statusLabel.setText(formatBytes(dd) + " / " + formatBytes(t));
+                } else {
+                    statusLabel.setText("Downloading... " + formatBytes(dd));
+                }
+            });
+            return true;
+        }, expectedSha1).thenAcceptAsync(success -> {
+            SwingUtilities.invokeLater(() -> {
+                progressDialog.dispose();
+                if (success && !cancelled.get()) {
+                    registerModrinthMod(targetPath, primary, target);
+                }
+                scanInstalledMods();
+                refreshList();
+                if (cancelled.get()) {
+                    statusLabel.setText("Install cancelled: " + hit.getTitle());
+                } else if (success) {
+                    JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(this),
+                            "Successfully installed " + hit.getTitle() + "\n" + primary.getFilename() + "\nto " + target,
+                            "Installed", JOptionPane.INFORMATION_MESSAGE);
+                } else {
+                    JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(this),
+                            "Failed to download " + hit.getTitle(), "Error", JOptionPane.ERROR_MESSAGE);
+                }
+                selectedMod = null;
+                detailPanel.removeAll();
+                detailPanel.revalidate();
+                detailPanel.repaint();
+            });
+        }, javax.swing.SwingUtilities::invokeLater);
+
+        progressDialog.setVisible(true);
+    }
+
+    private String formatBytes(long bytes) {
+        if (bytes >= 1024 * 1024) return String.format("%.1f MB", bytes / (1024.0 * 1024));
+        if (bytes >= 1024) return String.format("%.1f KB", bytes / 1024.0);
+        return bytes + " B";
+    }
+
+    private void refreshList() {
+        modListPanel.removeAll();
+        for (ModrinthSearchResult.Hit hit : allHits) {
+            modListPanel.add(createModRow(hit));
+            modListPanel.add(Box.createVerticalStrut(UIScale.px(4)));
+        }
+        modListPanel.revalidate();
+        modListPanel.repaint();
+    }
+
+    private void showVersionPickerDialog() {
+        String mcDir = ConfigManager.getMinecraftDirectory();
+        if (mcDir == null) {
+            JOptionPane.showMessageDialog(this, "No Minecraft directory configured", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        Path versionsDir = Paths.get(mcDir, "versions");
+        if (!Files.exists(versionsDir)) {
+            JOptionPane.showMessageDialog(this, "No versions found. Create a version first.", "No Versions", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        List<String> versions;
+        try (var stream = Files.list(versionsDir)) {
+            versions = stream.filter(Files::isDirectory).map(p -> p.getFileName().toString()).sorted().collect(Collectors.toList());
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Failed to list versions: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        if (versions.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "No versions found. Create a version first.", "No Versions", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String selected = (String) JOptionPane.showInputDialog(this,
+                "Select a version to install mods to:", "Install Mods to Version",
+                JOptionPane.QUESTION_MESSAGE, null, versions.toArray(), versions.get(versions.size() - 1));
+        if (selected != null) {
+            Path modsDir = versionsDir.resolve(selected).resolve("mods");
+            try {
+                Files.createDirectories(modsDir);
+                Desktop.getDesktop().open(modsDir.toFile());
+            } catch (Exception e) {
+                JOptionPane.showMessageDialog(this, "Created mods directory at:\n" + modsDir, "Mods Folder", JOptionPane.INFORMATION_MESSAGE);
+            }
+        }
+    }
+
+    private void installLocalMod() {
+        File file = PlatformFileChooser.chooseFile(this, "Mod-Datei auswählen (.jar oder .zip)",
+                new javax.swing.filechooser.FileNameExtensionFilter("Mod-Dateien (*.jar, *.zip)", "jar", "zip"), null);
+        if (file == null) return;
+        Path source = file.toPath();
+
+        JDialog busy = showBusyDialog("Mod validieren...", "Lese Mod-Metadaten aus " + file.getName());
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return ModPipeline.readSource(source);
+            } catch (ModPipeline.ModInstallException e) {
+                NeoKitLogger.warning("Mod validation failed: " + e.getMessage());
+                return null;
+            }
+        }, ShutdownManager.getInstance().getExecutorService()).thenAcceptAsync(meta -> {
+            busy.dispose();
+            if (meta == null) {
+                JOptionPane.showMessageDialog(this,
+                        "Die Datei konnte nicht als Mod erkannt werden.\n"
+                                + "Gültig sind .jar/.zip-Dateien mit mods.toml, fabric.mod.json, quilt.mod.json oder mcmod.info.",
+                        "Mod nicht erkannt", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            if (meta.isOptifineInstaller()) {
+                JOptionPane.showMessageDialog(this,
+                        "Das ist ein OptiFine-Installer.\nOptiFine wird über den OptiFine-Flow installiert – die gepatchte Version (z. B. 1.20.1-OptiFine) wird beim Aktivieren automatisch erstellt.",
+                        "OptiFine erkannt", JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+            proceedLocalInstall(source, meta);
+        }, javax.swing.SwingUtilities::invokeLater);
+    }
+
+    private void proceedLocalInstall(Path source, ModMeta meta) {
+        String target = pickInstallTarget(this, "Install " + meta.displaySummary() + " to:");
+        if (target == null) return;
+        Path mcDirPath = Paths.get(ConfigManager.getMinecraftDirectory());
+        Path targetModsDir = "Global mods/".equals(target)
+                ? mcDirPath.resolve("mods")
+                : mcDirPath.resolve("versions").resolve(target).resolve("mods");
+
+        if (!targetSupportsLoader(meta, target, mcDirPath)) {
+            int choice = JOptionPane.showConfirmDialog(this,
+                    "Version \"" + target + "\" ist für den Loader \"" + meta.getPrimaryLoader() + "\" nicht geeignet.\n\nIn den globalen Mods-Ordner installieren?",
+                    "Loader-Kompatibilität", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (choice != JOptionPane.YES_OPTION) return;
+            target = "Global mods/";
+            targetModsDir = mcDirPath.resolve("mods");
+        }
+        String mcVersion = "Global mods/".equals(target) ? "" : ModPipeline.baseMinecraftVersion(target);
+        final Path installDir = targetModsDir;
+        final String installMcVersion = mcVersion;
+
+        JDialog busy = showBusyDialog("Installiere " + meta.getName() + "...", "Kopiere nach " + targetModsDir);
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return ModPipeline.installLocal(source, installDir, installMcVersion);
+            } catch (ModPipeline.ModInstallException e) {
+                NeoKitLogger.warning("Local install failed: " + e.getMessage());
+                return null;
+            }
+        }, ShutdownManager.getInstance().getExecutorService()).thenAcceptAsync(result -> {
+            busy.dispose();
+            scanInstalledMods();
+            refreshList();
+            if (result == null) {
+                JOptionPane.showMessageDialog(this,
+                        "Die Mod konnte nicht installiert werden.\nDetails im Launcher-Log.",
+                        "Installation fehlgeschlagen", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            StringBuilder msg = new StringBuilder("Mod erfolgreich installiert:\n" + result.getFileName());
+            if (result.hasWarnings()) {
+                msg.append("\n\nHinweise:");
+                for (String w : result.getWarnings()) msg.append("\n - ").append(w);
+            }
+            JOptionPane.showMessageDialog(this, msg.toString(), "Installiert", JOptionPane.INFORMATION_MESSAGE);
+        }, javax.swing.SwingUtilities::invokeLater);
+    }
+
+    private String pickInstallTarget(Component parent, String prompt) {
+        String mcDir = ConfigManager.getMinecraftDirectory();
+        if (mcDir == null) return null;
+        Path versionsDir = Paths.get(mcDir, "versions");
+        List<String> versionDirs = new ArrayList<>();
+        if (Files.exists(versionsDir)) {
+            try (var stream = Files.list(versionsDir)) {
+                versionDirs = stream.filter(Files::isDirectory).map(p -> p.getFileName().toString()).sorted().collect(Collectors.toList());
+            } catch (Exception ignored) {}
+        }
+        String[] options;
+        if (versionDirs.isEmpty()) {
+            options = new String[]{"Global mods/"};
+        } else {
+            options = new String[versionDirs.size() + 1];
+            for (int i = 0; i < versionDirs.size(); i++) options[i] = versionDirs.get(i);
+            options[versionDirs.size()] = "Global mods/";
+        }
+        return (String) JOptionPane.showInputDialog(parent, prompt, "Select Target",
+                JOptionPane.QUESTION_MESSAGE, null, options, options[options.length - 1]);
+    }
+
+    private boolean targetSupportsLoader(ModMeta meta, String target, Path mcDirPath) {
+        List<String> loaders = meta.getLoaders();
+        if (loaders.isEmpty() || loaders.contains(ModMeta.LOADER_UNKNOWN)) return true;
+        if ("Global mods/".equals(target)) return true;
+        String targetLoader = LoaderManager.getLoaderNameFromVersion(target);
+        boolean targetIsFabric = FabricManager.isFabricVersion(target, mcDirPath);
+        String loader = meta.getPrimaryLoader();
+        if (ModMeta.LOADER_FORGE.equals(loader) || ModMeta.LOADER_NEOFORGE.equals(loader)) {
+            return "forge".equals(targetLoader);
+        }
+        if (ModMeta.LOADER_FABRIC.equals(loader) || ModMeta.LOADER_QUILT.equals(loader)) {
+            return targetIsFabric;
+        }
+        return true;
+    }
+
+    private JDialog showBusyDialog(String title, String text) {
+        JDialog dlg = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), title, true);
+        dlg.setSize(UIScale.dim(420, 180));
+        dlg.setLocationRelativeTo(this);
+        dlg.setResizable(false);
+        ThemeManager.applyTheme(dlg);
+        ThemeManager.Theme dlgTheme = ThemeManager.getCurrentTheme();
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
+        panel.setBackground(dlgTheme.background);
+        panel.setBorder(UIScale.border(20, 20, 20, 20));
+        JLabel lbl = new JLabel(text);
+        UIFactory.style(lbl, fontName, Font.PLAIN, 11);
+        lbl.setForeground(dlgTheme.textSecondary);
+        panel.add(lbl, BorderLayout.NORTH);
+        JProgressBar bar = new JProgressBar();
+        bar.setIndeterminate(true);
+        UIFactory.style(bar, fontName, Font.PLAIN, 11);
+        panel.add(bar, BorderLayout.CENTER);
+        dlg.setContentPane(panel);
+        dlg.setVisible(true);
+        return dlg;
+    }
+
+    private void registerModrinthMod(Path jarFile, ModrinthVersion.ModFile primary, String target) {
+        Path targetModsDir = jarFile.getParent();
+        String mcVersion = "Global mods/".equals(target) ? "" : ModPipeline.baseMinecraftVersion(target);
+        String url = primary.getUrl();
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return ModPipeline.registerDownloaded(jarFile, targetModsDir, mcVersion, ModRegistry.SOURCE_MODRINTH, url);
+            } catch (Exception e) {
+                NeoKitLogger.warning("Modrinth registry update failed: " + e.getMessage());
+                return null;
+            }
+        }, ShutdownManager.getInstance().getExecutorService()).thenAcceptAsync(result -> {
+            if (result != null && (result.hasWarnings() || !result.getErrors().isEmpty())) {
+                StringBuilder msg = new StringBuilder("Installiert, aber Hinweise zu \"" + result.getFileName() + "\":");
+                for (String w : result.getWarnings()) msg.append("\n - ").append(w);
+                for (String e : result.getErrors()) msg.append("\n - ").append(e);
+                JOptionPane.showMessageDialog(this, msg.toString(), "Installationshinweise", JOptionPane.WARNING_MESSAGE);
+            }
+        }, javax.swing.SwingUtilities::invokeLater);
+    }
+
+    private void loadModIcon(String url, JLabel label) {
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                var req = java.net.http.HttpRequest.newBuilder().uri(java.net.URI.create(url))
+                        .timeout(java.time.Duration.ofSeconds(10)).GET().build();
+                var res = ModrinthApi.getHttpClient().send(req, java.net.http.HttpResponse.BodyHandlers.ofInputStream());
+                if (res.statusCode() == 200) {
+                    java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(res.body());
+                    if (img != null) {
+                        java.awt.image.BufferedImage scaled = new java.awt.image.BufferedImage(36, 36, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                        java.awt.Graphics2D g = scaled.createGraphics();
+                        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                        g.drawImage(img, 0, 0, 36, 36, null);
+                        g.dispose();
+                        return scaled;
+                    }
+                }
+            } catch (Exception ignored) {}
+            return null;
+        }).thenAcceptAsync(img -> {
+            if (img != null) label.setIcon(new ImageIcon(img));
+            else label.setIcon(IconGenerator.getIcon(IconGenerator.Icon.MODS, UIScale.px(28), theme.subtleText));
+        }, javax.swing.SwingUtilities::invokeLater);
+    }
+
+    private void loadModIconLarge(String url, JLabel label) {
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                var req = java.net.http.HttpRequest.newBuilder().uri(java.net.URI.create(url))
+                        .timeout(java.time.Duration.ofSeconds(10)).GET().build();
+                var res = ModrinthApi.getHttpClient().send(req, java.net.http.HttpResponse.BodyHandlers.ofInputStream());
+                if (res.statusCode() == 200) {
+                    java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(res.body());
+                    if (img != null) {
+                        java.awt.image.BufferedImage scaled = new java.awt.image.BufferedImage(48, 48, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                        java.awt.Graphics2D g = scaled.createGraphics();
+                        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                        g.drawImage(img, 0, 0, 48, 48, null);
+                        g.dispose();
+                        return scaled;
+                    }
+                }
+            } catch (Exception ignored) {}
+            return null;
+        }).thenAcceptAsync(img -> {
+            if (img != null) label.setIcon(new ImageIcon(img));
+            else label.setIcon(IconGenerator.getIcon(IconGenerator.Icon.MODS, UIScale.px(40), theme.subtleText));
+        }, javax.swing.SwingUtilities::invokeLater);
+    }
+
+    private static String stripSuffix(String versionId) { return versionId.replaceAll("-.*$", ""); }
+    private static Set<String> getInstalledBaseVersions() {
+        Set<String> versions = new HashSet<>();
+        try {
+            String mcDir = ConfigManager.getMinecraftDirectory();
+            if (mcDir == null) return versions;
+            Path versionsDir = Paths.get(mcDir, "versions");
+            if (Files.exists(versionsDir)) {
+                try (var stream = Files.list(versionsDir)) {
+                    stream.filter(Files::isDirectory).map(p -> stripSuffix(p.getFileName().toString()))
+                            .filter(v -> !v.isEmpty()).forEach(versions::add);
+                }
+            }
+        } catch (Exception ignored) {}
+        return versions;
+    }
+    private String truncate(String text, int maxLen) {
+        if (text == null) return "";
+        return text.length() > maxLen ? text.substring(0, maxLen) + "..." : text;
+    }
+    private String formatDownloads(int downloads) {
+        if (downloads >= 1_000_000) return String.format("%.1fM", downloads / 1_000_000.0);
+        if (downloads >= 1_000) return String.format("%.1fK", downloads / 1_000.0);
+        return String.valueOf(downloads);
+    }
+}

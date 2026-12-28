@@ -1,0 +1,86 @@
+[
+  {
+    "id": "1.16.5-OptiFine",
+    "type": "release",
+    "time": "2026-07-29T17:43:06.6619248+02:00",
+    "releaseTime": "2026-07-29T17:43:06.6608961+02:00",
+    "size": 0,
+    "synced": false,
+    "custom": true,
+    "description": "1.16.5 + OptiFine",
+    "localJarPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\KitlerClient\\minecraft-launcher\\.\\minecraft\\versions\\1.16.5-OptiFine\\1.16.5-OptiFine.jar",
+    "localJsonPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\KitlerClient\\minecraft-launcher\\.\\minecraft\\versions\\1.16.5-OptiFine\\1.16.5-OptiFine.json"
+  },
+  {
+    "id": "1.16.4-OptiFine",
+    "type": "release",
+    "time": "2026-07-29T18:53:34.5619381+02:00",
+    "releaseTime": "2026-07-29T18:53:34.5619381+02:00",
+    "size": 0,
+    "synced": false,
+    "custom": true,
+    "description": "1.16.4 + OptiFine",
+    "localJarPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\KitlerClient\\minecraft-launcher\\.\\minecraft\\versions\\1.16.4-OptiFine\\1.16.4-OptiFine.jar",
+    "localJsonPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\KitlerClient\\minecraft-launcher\\.\\minecraft\\versions\\1.16.4-OptiFine\\1.16.4-OptiFine.json"
+  },
+  {
+    "id": "1.21.11-OptiFine",
+    "type": "release",
+    "time": "2026-07-29T19:21:53.599182+02:00",
+    "releaseTime": "2026-07-29T19:21:53.599182+02:00",
+    "size": 0,
+    "synced": false,
+    "custom": true,
+    "description": "1.21.11 + OptiFine",
+    "localJarPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\KitlerClient\\minecraft-launcher\\.\\minecraft\\versions\\1.21.11-OptiFine\\1.21.11-OptiFine.jar",
+    "localJsonPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\KitlerClient\\minecraft-launcher\\.\\minecraft\\versions\\1.21.11-OptiFine\\1.21.11-OptiFine.json"
+  },
+  {
+    "id": "1.16.4-fabric",
+    "type": "release",
+    "time": "2026-08-03T18:43:28.6946337+02:00",
+    "releaseTime": "2026-08-03T18:43:28.6936338+02:00",
+    "size": 0,
+    "synced": false,
+    "custom": true,
+    "description": "1.16.4 + fabric",
+    "localJarPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\KitlerClient\\minecraft-launcher\\.\\minecraft\\versions\\1.16.4-fabric\\1.16.4-fabric.jar",
+    "localJsonPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\KitlerClient\\minecraft-launcher\\.\\minecraft\\versions\\1.16.4-fabric\\1.16.4-fabric.json"
+  },
+  {
+    "id": "1.16.5-forge",
+    "type": "release",
+    "time": "2026-08-03T18:54:13.0459472+02:00",
+    "releaseTime": "2026-08-03T18:54:13.0439482+02:00",
+    "size": 0,
+    "synced": false,
+    "custom": true,
+    "description": "1.16.5 + forge",
+    "localJarPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\KitlerClient\\minecraft-launcher\\.\\minecraft\\versions\\1.16.5-forge\\1.16.5-forge.jar",
+    "localJsonPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\KitlerClient\\minecraft-launcher\\.\\minecraft\\versions\\1.16.5-forge\\1.16.5-forge.json"
+  },
+  {
+    "id": "1.8.9-forge",
+    "type": "release",
+    "time": "2026-08-10T03:28:11.367028+02:00",
+    "releaseTime": "2026-08-10T03:28:11.367028+02:00",
+    "size": 0,
+    "synced": false,
+    "custom": true,
+    "description": "1.8.9 + forge",
+    "localJarPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\KitlerClient\\minecraft-launcher\\.\\minecraft\\versions\\1.8.9-forge\\1.8.9-forge.jar",
+    "localJsonPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\KitlerClient\\minecraft-launcher\\.\\minecraft\\versions\\1.8.9-forge\\1.8.9-forge.json"
+  },
+  {
+    "id": "1.8.9-OptiFine",
+    "type": "release",
+    "time": "2026-12-28T02:01:49.8254676+01:00",
+    "releaseTime": "2026-12-28T02:01:49.8254676+01:00",
+    "size": 0,
+    "synced": false,
+    "custom": true,
+    "description": "1.8.9 + OptiFine",
+    "localJarPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\NeoKit\\minecraft-launcher\\.\\minecraft\\versions\\1.8.9-OptiFine\\1.8.9-OptiFine.jar",
+    "localJsonPath": "C:\\Users\\Wincent\\Desktop\\Programmieren\\NeoKit\\minecraft-launcher\\.\\minecraft\\versions\\1.8.9-OptiFine\\1.8.9-OptiFine.json"
+  }
+]

@@ -1,0 +1,29 @@
+[
+  {
+    "loaderName": "forge",
+    "version": "1.8.9-11.15.1.2318-1.8.9",
+    "mcVersion": "1.8.9",
+    "path": "./loaders/forge/1.8.9-11.15.1.2318-1.8.9/",
+    "mainClass": "net.minecraft.launchwrapper.Launch",
+    "installedAt": 1785548660283,
+    "valid": true
+  },
+  {
+    "loaderName": "fabric",
+    "version": "0.19.3",
+    "mcVersion": "1.16.4",
+    "path": "./loaders/fabric/0.19.3/",
+    "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotClient",
+    "installedAt": 1785775893199,
+    "valid": true
+  },
+  {
+    "loaderName": "forge",
+    "version": "1.16.5-36.2.9",
+    "mcVersion": "1.16.5",
+    "path": "./loaders/forge/1.16.5-36.2.9/",
+    "mainClass": "cpw.mods.modlauncher.Launcher",
+    "installedAt": 1785776052943,
+    "valid": true
+  }
+]
