@@ -142,7 +142,7 @@ public final class LoaderManager {
         saveProfile(loaderName, loaderVersion, mcVersion, profile);
 
         InstalledLoader installed = new InstalledLoader(loaderName, loaderVersion, mcVersion,
-                "./loaders/" + loaderName + "/" + loaderVersion + "/", mainClass);
+                loaderRoot(loaderName, loaderVersion).toAbsolutePath().normalize().toString(), mainClass);
         LoaderRegistry.register(installed);
         NeoKitLogger.info("Installed loader " + loaderName + " " + loaderVersion + " for Minecraft " + mcVersion);
         return installed;

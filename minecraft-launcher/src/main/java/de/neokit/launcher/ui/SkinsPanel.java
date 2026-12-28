@@ -99,7 +99,7 @@ public class SkinsPanel extends JPanel {
 
         header.add(titleRow, BorderLayout.NORTH);
 
-        JLabel subtitle = new JLabel("Preview, organize, and upload your Minecraft skins.");
+        JLabel subtitle = new JLabel("Preview and organize skins, upload to your account, or use imported skins in offline worlds.");
         UIFactory.style(subtitle, fontName, Font.PLAIN, 12);
         subtitle.setForeground(theme.subtleText);
         subtitle.setBorder(UIScale.border(6, 0, 0, 0));

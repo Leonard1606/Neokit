@@ -8,6 +8,7 @@ A modern, cross-platform Minecraft launcher with Modrinth integration.
 - Modernes UI mit Hell-/Dunkelmodus
 - Fortschrittsbalken für Downloads
 - Eigene Minecraft-Skins importieren, in 3D ansehen und nach Bestätigung zum Microsoft-Konto hochladen
+- Offline-Skins für unterstützte Minecraft-Versionen per CustomSkinLoader mit separatem Forge-/Fabric-Profil
 - Status-Tab mit GitHub-Updateprüfung und Prüfung der benötigten Java-/Linux-Abhängigkeiten
 - Offline-Modus (kein Login erforderlich)
 - ausführliches Logging in `launcher.log`
@@ -108,6 +109,14 @@ Loader-Caches liegen unter `$XDG_CACHE_HOME/neokit/loaders/cache/` (Standard:
 (Standard: `~/.local/state/neokit/logs/`).
 Vorhandene `config.json`-Einstellungen im Arbeitsverzeichnis werden beim ersten Linux-Start
 übernommen. Unter Windows bleiben die bisherigen relativen Pfade und der Installer unverändert.
+
+Mit einem Offline-Profil wird ein ausgewählter importierter Skin beim Spielstart in den lokalen
+CustomSkinLoader-Ordner kopiert. Falls nötig, legt NeoKit einen separaten Forge-/Fabric-/Quilt-Start an;
+die originale Vanilla-Version bleibt unverändert. Dafür wird CustomSkinLoader zur Laufzeit von
+Modrinth geladen und per SHA-1 geprüft. Der erste Download braucht Internet; die installierte Mod
+und der lokale Skin funktionieren danach ohne Skin-Server. Der Offline-Spielername muss 1–16
+Zeichen aus Buchstaben, Ziffern oder `_` enthalten. Standalone-OptiFine-Profile werden nicht
+automatisch verändert.
 
 Alle Einstellungen werden in der Konfigurationsdatei gespeichert:
 

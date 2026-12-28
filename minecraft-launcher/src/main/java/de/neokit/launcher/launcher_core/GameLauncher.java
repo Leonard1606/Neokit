@@ -46,7 +46,12 @@ public class GameLauncher {
                 String resolvedJavaPath = JavaRuntimeManager.resolveJavaPath(javaPath, versionId, minecraftDir);
                 NeoKitLogger.info("Using Java for launch: " + resolvedJavaPath);
 
-                String launchVersion = versionId;
+                String launchVersion = OfflineSkinSupport.prepareForLaunch(versionId, authMode, minecraftDir);
+                if (!launchVersion.equals(versionId)) {
+                    ConfigManager.setLastVersion(launchVersion);
+                    ConfigManager.syncLauncherProfiles();
+                    NeoKitLogger.info("Launching offline skin-enabled profile: " + launchVersion);
+                }
 
                 if (launchVersion.endsWith("-OptiFine")) {
                     NeoKitLogger.info("Launching existing OptiFine version: " + launchVersion);
