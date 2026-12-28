@@ -3,15 +3,18 @@ package de.neokit.launcher.ui;
 import de.neokit.launcher.config.ConfigManager;
 import de.neokit.launcher.utils.NeoKitLogger;
 import de.neokit.launcher.utils.PlatformPaths;
+import de.neokit.launcher.utils.SkinTextureValidator;
 
 import java.awt.Color;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.google.gson.Gson;
@@ -52,14 +55,10 @@ public class SkinsManager {
         }
     }
 
-    private static void saveCustomPresets() {
-        try {
-            Files.createDirectories(SKINS_DIR);
-            String json = GSON.toJson(customPresets);
-            Files.writeString(SKINS_FILE, json, StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            NeoKitLogger.error("Failed to save skin presets", e);
-        }
+    private static void saveCustomPresets() throws IOException {
+        Files.createDirectories(SKINS_DIR);
+        String json = GSON.toJson(customPresets);
+        Files.writeString(SKINS_FILE, json, StandardCharsets.UTF_8);
     }
 
     public static List<SkinPreset> getAllPresets() {
@@ -112,42 +111,57 @@ public class SkinsManager {
         return getAccountSkin() != null;
     }
 
-    public static boolean addCustomPreset(String name, String description, String textureUrl, SkinPreset.ModelType modelType) {
-        String id = "custom_" + System.currentTimeMillis();
-        Color color = new Color(
-            (int)(Math.random() * 180) + 40,
-            (int)(Math.random() * 180) + 40,
-            (int)(Math.random() * 180) + 40
-        );
-        SkinPreset preset = new SkinPreset(id, name, description, textureUrl, color, false, modelType);
-        customPresets.add(preset);
-        saveCustomPresets();
-        return true;
-    }
-
     public static String importLocalSkin(String sourcePath, String name, String description, SkinPreset.ModelType modelType) throws IOException {
         Path src = Paths.get(sourcePath);
-        if (!Files.exists(src)) {
+        if (!Files.isRegularFile(src)) {
             throw new IOException("File not found: " + sourcePath);
         }
+        SkinTextureValidator.validate(src);
         Files.createDirectories(SKINS_DIR);
-        String ext = ".png";
-        String fileName = src.getFileName().toString();
-        int dotIdx = fileName.lastIndexOf('.');
-        if (dotIdx > 0) {
-            ext = fileName.substring(dotIdx);
-        }
-        String destName = "custom_" + System.currentTimeMillis() + ext;
-        Path dest = SKINS_DIR.resolve(destName);
+        String id = "custom_" + UUID.randomUUID();
+        Path dest = SKINS_DIR.resolve(id + ".png");
         Files.copy(src, dest);
-        addCustomPreset(name, description, dest.toAbsolutePath().toString(), modelType);
+        Color color = new Color(
+                (int) (Math.random() * 180) + 40,
+                (int) (Math.random() * 180) + 40,
+                (int) (Math.random() * 180) + 40
+        );
+        SkinPreset preset = new SkinPreset(id, name, description, dest.toAbsolutePath().toString(), color, false, modelType);
+        customPresets.add(preset);
+        try {
+            saveCustomPresets();
+        } catch (IOException e) {
+            customPresets.remove(preset);
+            Files.deleteIfExists(dest);
+            throw e;
+        }
         return dest.toAbsolutePath().toString();
     }
 
     public static boolean removeCustomPreset(String id) {
+        SkinPreset removedPreset = customPresets.stream()
+                .filter(p -> p.getId().equals(id))
+                .findFirst()
+                .orElse(null);
         boolean removed = customPresets.removeIf(p -> p.getId().equals(id));
         if (removed) {
-            saveCustomPresets();
+            try {
+                saveCustomPresets();
+            } catch (IOException e) {
+                customPresets.add(removedPreset);
+                NeoKitLogger.error("Failed to save skin preset removal", e);
+                return false;
+            }
+            if (removedPreset != null && removedPreset.getTextureUrl() != null) {
+                try {
+                    Path image = Paths.get(removedPreset.getTextureUrl()).toAbsolutePath().normalize();
+                    if (image.startsWith(SKINS_DIR.toAbsolutePath().normalize())) {
+                        Files.deleteIfExists(image);
+                    }
+                } catch (IOException | InvalidPathException e) {
+                    NeoKitLogger.error("Failed to delete imported skin texture", e);
+                }
+            }
         }
         return removed;
     }

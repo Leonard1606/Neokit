@@ -7,6 +7,7 @@ A modern, cross-platform Minecraft launcher with Modrinth integration.
 - Automatische Java-Erkennung mit manueller Überschreibungsmöglichkeit
 - Modernes UI mit Hell-/Dunkelmodus
 - Fortschrittsbalken für Downloads
+- Eigene Minecraft-Skins importieren, in 3D ansehen und nach Bestätigung zum Microsoft-Konto hochladen
 - Offline-Modus (kein Login erforderlich)
 - ausführliches Logging in `launcher.log`
 
@@ -98,6 +99,9 @@ Die Konfiguration wird unter Linux gemäß XDG in
 `$XDG_CONFIG_HOME/neokit/config.json` gespeichert (Standard: `~/.config/neokit/config.json`).
 Minecraft-Dateien, installierte Loader, benutzerdefinierte Versionen, Skins und verwaltete
 Java-Runtimes liegen unter `$XDG_DATA_HOME/neokit/` (Standard: `~/.local/share/neokit/`).
+Eigene Skins werden dort lokal unter `skins/` gespeichert. Importiert werden PNG-Dateien mit
+64x64 oder 64x32 Pixeln. Der Upload zum Minecraft-Konto erfordert eine Microsoft-Anmeldung und
+ersetzt nach einer zusätzlichen Bestätigung den dort aktiven Skin.
 Loader-Caches liegen unter `$XDG_CACHE_HOME/neokit/loaders/cache/` (Standard:
 `~/.cache/neokit/loaders/cache/`); Logs liegen unter `$XDG_STATE_HOME/neokit/logs/`
 (Standard: `~/.local/state/neokit/logs/`).

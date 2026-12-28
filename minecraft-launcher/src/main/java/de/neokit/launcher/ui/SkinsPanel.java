@@ -1,22 +1,27 @@
 package de.neokit.launcher.ui;
 
 import de.neokit.launcher.config.ConfigManager;
+import de.neokit.launcher.service.MinecraftSkinService;
 import de.neokit.launcher.ui.auth.MicrosoftAuthProvider;
 import de.neokit.launcher.utils.NeoKitLogger;
+import de.neokit.launcher.utils.ShutdownManager;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.net.URL;
-import java.util.ArrayList;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletionException;
 
 public class SkinsPanel extends JPanel {
     private final ThemeManager.Theme theme;
@@ -31,6 +36,8 @@ public class SkinsPanel extends JPanel {
     private JPanel customSection;
     private JScrollPane scrollPane;
     private JTextField searchField;
+    private JButton uploadSkinButton;
+    private JLabel skinActionStatus;
     private String selectedSkinId;
     private String searchQuery = "";
     private volatile BufferedImage accountSkinImage;
@@ -91,6 +98,12 @@ public class SkinsPanel extends JPanel {
         titleRow.add(addSkinBtn, BorderLayout.EAST);
 
         header.add(titleRow, BorderLayout.NORTH);
+
+        JLabel subtitle = new JLabel("Preview, organize, and upload your Minecraft skins.");
+        UIFactory.style(subtitle, fontName, Font.PLAIN, 12);
+        subtitle.setForeground(theme.subtleText);
+        subtitle.setBorder(UIScale.border(6, 0, 0, 0));
+        header.add(subtitle, BorderLayout.CENTER);
 
         JPanel searchRow = new JPanel(new BorderLayout());
         searchRow.setOpaque(false);
@@ -323,6 +336,19 @@ public class SkinsPanel extends JPanel {
         actionRow.setOpaque(false);
         actionRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
+        uploadSkinButton = UIFactory.createAccentButton("Upload to Minecraft", theme, fontName);
+        uploadSkinButton.setToolTipText("Upload this custom skin to your signed-in Minecraft account.");
+        uploadSkinButton.addActionListener(e -> uploadSelectedSkin());
+        actionRow.add(uploadSkinButton);
+        infoPanel.add(actionRow);
+
+        skinActionStatus = new JLabel(" ");
+        UIFactory.style(skinActionStatus, fontName, Font.PLAIN, 11);
+        skinActionStatus.setForeground(theme.subtleText);
+        skinActionStatus.setAlignmentX(Component.LEFT_ALIGNMENT);
+        infoPanel.add(Box.createVerticalStrut(UIScale.px(8)));
+        infoPanel.add(skinActionStatus);
+
         section.add(infoPanel, BorderLayout.CENTER);
         return section;
     }
@@ -332,6 +358,13 @@ public class SkinsPanel extends JPanel {
         section.setLayout(new BoxLayout(section, BoxLayout.Y_AXIS));
         section.setOpaque(false);
 
+        JLabel libraryTitle = new JLabel("Skin library");
+        UIFactory.style(libraryTitle, fontName, Font.BOLD, 16);
+        libraryTitle.setForeground(theme.titleColor);
+        libraryTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        section.add(libraryTitle);
+        section.add(Box.createVerticalStrut(UIScale.px(12)));
+
         builtInGrid = new JPanel();
         builtInGrid.setLayout(new FlowGridLayout(170, 14, 14));
         ((FlowGridLayout) builtInGrid.getLayout()).setBreakpoint(640, 3);
@@ -340,6 +373,12 @@ public class SkinsPanel extends JPanel {
         ((FlowGridLayout) builtInGrid.getLayout()).setBreakpoint(1600, 6);
         ((FlowGridLayout) builtInGrid.getLayout()).setBreakpoint(2000, 7);
         builtInGrid.setOpaque(false);
+        JLabel builtInTitle = new JLabel("Featured skins");
+        UIFactory.style(builtInTitle, fontName, Font.BOLD, 13);
+        builtInTitle.setForeground(theme.foreground);
+        builtInTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        section.add(builtInTitle);
+        section.add(Box.createVerticalStrut(UIScale.px(8)));
         section.add(builtInGrid);
 
         section.add(Box.createVerticalStrut(UIScale.px(8)));
@@ -404,13 +443,126 @@ public class SkinsPanel extends JPanel {
         badge.setIcon(IconGenerator.generate(IconGenerator.Icon.BADGE_DOT, 8, badgeColor));
         currentSkinBadge.add(badge);
 
+        updateUploadAction(current);
         skinPreviewPanel.repaint();
         loadPresets();
+    }
+
+    private void updateUploadAction(SkinPreset current) {
+        boolean customSkin = !current.isBuiltIn() && !"account".equals(current.getId());
+        boolean signedIn = "online".equals(ConfigManager.getAuthMode())
+                && ConfigManager.isAuthenticated()
+                && !ConfigManager.getAccessToken().isBlank();
+        boolean hasLocalTexture = customSkin && hasLocalTexture(current);
+        uploadSkinButton.setEnabled(customSkin && signedIn && hasLocalTexture);
+
+        if (!customSkin) {
+            uploadSkinButton.setToolTipText("Select one of your imported custom skins to upload it.");
+        } else if (!signedIn) {
+            uploadSkinButton.setToolTipText("Sign in with Microsoft to upload a skin to your account.");
+        } else if (!hasLocalTexture) {
+            uploadSkinButton.setToolTipText("This skin has no local PNG file. Import a PNG skin to upload it.");
+        } else {
+            uploadSkinButton.setToolTipText("Upload this custom skin to your signed-in Minecraft account.");
+        }
+    }
+
+    private boolean hasLocalTexture(SkinPreset preset) {
+        if (preset.getTextureUrl() == null) {
+            return false;
+        }
+        try {
+            return Files.isRegularFile(Path.of(preset.getTextureUrl()));
+        } catch (InvalidPathException e) {
+            return false;
+        }
+    }
+
+    private void uploadSelectedSkin() {
+        SkinPreset preset = SkinsManager.getPresetById(selectedSkinId);
+        if (preset.isBuiltIn() || "account".equals(preset.getId()) || !hasLocalTexture(preset)) {
+            return;
+        }
+
+        int confirmation = JOptionPane.showConfirmDialog(
+                this,
+                "Upload \"" + preset.getName() + "\" to the Minecraft account "
+                        + ConfigManager.getUsername() + "?\nThis will replace the skin currently on that account.",
+                "Replace Minecraft Account Skin",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+        if (confirmation != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        Path skinFile = Path.of(preset.getTextureUrl());
+        uploadSkinButton.setEnabled(false);
+        skinActionStatus.setForeground(theme.subtleText);
+        skinActionStatus.setText("Uploading skin...");
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                MinecraftSkinService.upload(skinFile, preset.getModelType(), ConfigManager.getAccessToken());
+            } catch (IOException | InterruptedException e) {
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                throw new CompletionException(e);
+            }
+        }, ShutdownManager.getInstance().getExecutorService()).exceptionallyCompose(error -> {
+            Throwable cause = error instanceof CompletionException && error.getCause() != null
+                    ? error.getCause() : error;
+            if (!(cause instanceof MinecraftSkinService.SkinUploadException uploadError)
+                    || uploadError.getStatusCode() != 401) {
+                return CompletableFuture.failedFuture(cause);
+            }
+            return MicrosoftAuthProvider.refreshSession().thenCompose(result -> {
+                if (!result.success) {
+                    return CompletableFuture.failedFuture(new IOException(
+                            "Your Microsoft session expired. Sign in again and retry the upload."));
+                }
+                return CompletableFuture.runAsync(() -> {
+                    try {
+                        MinecraftSkinService.upload(skinFile, preset.getModelType(), ConfigManager.getAccessToken());
+                    } catch (IOException | InterruptedException e) {
+                        if (e instanceof InterruptedException) {
+                            Thread.currentThread().interrupt();
+                        }
+                        throw new CompletionException(e);
+                    }
+                }, ShutdownManager.getInstance().getExecutorService());
+            });
+        }).whenComplete((ignored, error) -> SwingUtilities.invokeLater(() -> {
+            if (error == null) {
+                try {
+                    BufferedImage uploadedSkin = ImageIO.read(skinFile.toFile());
+                    if (uploadedSkin != null) {
+                        accountSkinImage = uploadedSkin;
+                        imageCache.put("account", uploadedSkin);
+                    }
+                } catch (IOException e) {
+                    NeoKitLogger.error("Skin was uploaded, but the account preview could not be refreshed", e);
+                }
+                skinActionStatus.setForeground(theme.successColor);
+                skinActionStatus.setText("Skin uploaded to your Minecraft account.");
+                skinPreviewPanel.repaint();
+                builtInGrid.repaint();
+            } else {
+                Throwable cause = error instanceof CompletionException && error.getCause() != null
+                        ? error.getCause() : error;
+                NeoKitLogger.error("Failed to upload Minecraft skin", cause);
+                skinActionStatus.setForeground(theme.errorColor);
+                skinActionStatus.setText("Upload failed: " + cause.getMessage());
+            }
+            updateUploadAction(SkinsManager.getPresetById(selectedSkinId));
+        }));
     }
 
     private void loadPresets() {
         builtInGrid.removeAll();
         customSection.removeAll();
+        customGrid.removeAll();
 
         List<SkinPreset> builtInPresets = SkinsManager.getBuiltInPresets();
         List<SkinPreset> customPresets = SkinsManager.getCustomPresets();
@@ -650,7 +802,10 @@ public class SkinsPanel extends JPanel {
                     JOptionPane.WARNING_MESSAGE
             );
             if (result == JOptionPane.YES_OPTION) {
-                SkinsManager.removeCustomPreset(preset.getId());
+                if (!SkinsManager.removeCustomPreset(preset.getId())) {
+                    JOptionPane.showMessageDialog(this, "Could not save the skin library changes.", "Error", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
                 if (preset.getId().equals(selectedSkinId)) {
                     selectedSkinId = "steve";
                     SkinsManager.setCurrentSkin("steve");
@@ -674,6 +829,7 @@ public class SkinsPanel extends JPanel {
     private void selectSkin(String skinId) {
         selectedSkinId = skinId;
         SkinsManager.setCurrentSkin(skinId);
+        skinActionStatus.setText(" ");
         refresh();
     }
 
@@ -835,7 +991,7 @@ public class SkinsPanel extends JPanel {
     }
 
     private void showAddSkinDialog() {
-        JDialog dialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), "Add Custom Skin", true);
+        JDialog dialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), "Import Custom Skin", true);
         dialog.setIconImages(IconGenerator.getAppIcons());
         dialog.setSize(UIScale.dim(460, 480));
         dialog.setLocationRelativeTo(this);
@@ -849,13 +1005,13 @@ public class SkinsPanel extends JPanel {
         panel.setBackground(dlgTheme.background);
         panel.setBorder(UIScale.border(24, 28, 24, 28));
 
-        JLabel title = new JLabel("Add Custom Skin");
+        JLabel title = new JLabel("Import Custom Skin");
         UIFactory.style(title, dlgFont, Font.BOLD, 18);
         title.setForeground(dlgTheme.titleColor);
         title.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(title);
 
-        JLabel subtitle = new JLabel("Import a skin from a URL or local file");
+        JLabel subtitle = new JLabel("Choose a PNG skin (64x64 or legacy 64x32). You can upload it to your account later.");
         UIFactory.style(subtitle, dlgFont, Font.PLAIN, 12);
         subtitle.setForeground(dlgTheme.subtleText);
         subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -864,9 +1020,11 @@ public class SkinsPanel extends JPanel {
 
         JTextField nameField = createDialogField("Skin Name", dlgTheme, dlgFont, panel);
         JTextField descField = createDialogField("Description", dlgTheme, dlgFont, panel);
-        JTextField urlField = createDialogField("Texture URL (or choose a file)", dlgTheme, dlgFont, panel);
+        JTextField urlField = createDialogField("PNG Skin File", dlgTheme, dlgFont, panel);
+        urlField.setEditable(false);
+        urlField.setToolTipText("Choose a PNG skin image from your computer.");
 
-        JButton browseBtn = new JButton("Browse...");
+        JButton browseBtn = new JButton("Choose PNG...");
         UIFactory.style(browseBtn, dlgFont, Font.PLAIN, 12);
         browseBtn.setForeground(dlgTheme.buttonForeground);
         browseBtn.setBackground(dlgTheme.buttonBackground);
@@ -883,7 +1041,7 @@ public class SkinsPanel extends JPanel {
             @Override public void mouseExited(MouseEvent e) { browseBtn.setBackground(dlgTheme.buttonBackground); }
         });
         browseBtn.addActionListener(e -> {
-            File selectedFile = PlatformFileChooser.chooseFile(dialog, "Select a Skin Image",
+            File selectedFile = PlatformFileChooser.chooseFile(dialog, "Select a PNG Skin",
                     new javax.swing.filechooser.FileNameExtensionFilter("PNG Images", "png"), null);
             if (selectedFile != null) {
                 String path = selectedFile.getAbsolutePath();
@@ -936,36 +1094,35 @@ public class SkinsPanel extends JPanel {
         JButton cancelBtn = UIFactory.createSecondaryButton("Cancel", dlgTheme, dlgFont);
         cancelBtn.addActionListener(e -> dialog.dispose());
 
-        JButton addBtn = UIFactory.createAccentButton("Add Skin", dlgTheme, dlgFont);
+        JButton addBtn = UIFactory.createAccentButton("Import Skin", dlgTheme, dlgFont);
         addBtn.addActionListener(e -> {
             String name = nameField.getText().trim();
             String desc = descField.getText().trim();
-            String url = urlField.getText().trim();
+            String sourcePath = urlField.getText().trim();
             SkinPreset.ModelType modelType = slimBtn.isSelected() ? SkinPreset.ModelType.SLIM : SkinPreset.ModelType.CLASSIC;
 
             if (name.isEmpty()) {
                 JOptionPane.showMessageDialog(dialog, "Name is required", "Error", JOptionPane.ERROR_MESSAGE);
                 return;
             }
+            if (sourcePath.isEmpty()) {
+                JOptionPane.showMessageDialog(dialog, "Choose a PNG skin file to import.", "Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
 
             if (desc.isEmpty()) desc = "Custom skin";
 
-            if (!url.isEmpty() && !url.startsWith("http") && !url.startsWith("file:")) {
-                File file = new File(url);
-                if (file.exists() && file.isFile()) {
-                    try {
-                        SkinsManager.importLocalSkin(url, name, desc, modelType);
-                    } catch (Exception ex) {
-                        JOptionPane.showMessageDialog(dialog, "Failed to import skin: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                        return;
-                    }
-                } else {
-                    SkinsManager.addCustomPreset(name, desc, url, modelType);
-                }
-            } else if (!url.isEmpty()) {
-                SkinsManager.addCustomPreset(name, desc, url, modelType);
-            } else {
-                SkinsManager.addCustomPreset(name, desc, "custom", modelType);
+            try {
+                String importedPath = SkinsManager.importLocalSkin(sourcePath, name, desc, modelType);
+                SkinPreset imported = SkinsManager.getCustomPresets().stream()
+                        .filter(preset -> importedPath.equals(preset.getTextureUrl()))
+                        .findFirst()
+                        .orElseThrow(() -> new IOException("Imported skin could not be found."));
+                selectedSkinId = imported.getId();
+                SkinsManager.setCurrentSkin(selectedSkinId);
+            } catch (IOException ex) {
+                JOptionPane.showMessageDialog(dialog, "Failed to import skin: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                return;
             }
 
             dialog.dispose();
