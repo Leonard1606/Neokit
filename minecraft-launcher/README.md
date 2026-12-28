@@ -51,7 +51,7 @@ Maven muss hier Java 25 oder höher anzeigen. Falls `mvn -version` weiterhin Jav
 anzeigt, zeigt `JAVA_HOME` möglicherweise noch auf das alte JDK. Entferne oder korrigiere
 diese Umgebungsvariable, bevor du den Paketbau startest. Falls `archlinux-java set` den
 Eintrag nicht kennt, prüfe mit `archlinux-java status`, ob `jdk25-openjdk` installiert ist
-und `java-25-openjdk` dort als verfügbare Umgebung aufgeführt wird.
+und `java-27-openjdk` dort als verfügbare Umgebung aufgeführt wird.
 
 Das native Arch-Paket installiert das Launcher-JAR unter `/usr/share/neokit-launcher/`
 und einen Startbefehl unter `/usr/bin/neokit-launcher`.
