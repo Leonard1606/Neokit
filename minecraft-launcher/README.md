@@ -19,40 +19,31 @@ A modern, cross-platform Minecraft launcher with Modrinth integration.
 
 ### Linux-Installer bauen
 
-Linux-Pakete müssen auf Linux mit JDK 25+, Maven und dem offiziellen
-[`appimagetool`](https://github.com/AppImage/AppImageKit/releases/tag/continuous) gebaut werden.
-Das Tool muss ausführbar im `PATH` liegen; alternativ kannst du `APPIMAGETOOL=/pfad/zu/appimagetool`
-setzen.
-Der Build erzeugt ein `.AppImage` und ein `.deb` mit einer privaten Launcher-Java-Runtime:
+Linux-Pakete müssen auf Linux mit JDK 25+, Maven und den Werkzeugen für `jpackage`
+gebaut werden. Der Build erzeugt ein `.deb` mit einer privaten Launcher-Java-Runtime:
 
 ```bash
 cd minecraft-launcher
 bash ./build-linux-packages.sh
 ```
 
-Die Pakete liegen danach in `target/installers/`. Das `.deb` deklariert X11-, Fontconfig-
-und Audio-Laufzeitbibliotheken als Paketabhängigkeiten. Ein AppImage enthält die
-Launcher-Runtime, benötigt aber weiterhin die grundlegenden Grafikbibliotheken des Linux-Hosts.
+Das Paket liegt danach in `target/installers/`. Das `.deb` deklariert X11-, Fontconfig-
+und Audio-Laufzeitbibliotheken als Paketabhängigkeiten.
 Die Linux-Paketquelle enthält nur das Launcher-JAR und die Linux-Runtime; Minecraft-Dateien,
 Caches und persönliche Einstellungen werden nicht mitinstalliert.
-Falls `appimagetool` fehlt, kannst du das `.deb` separat mit
-`bash ./build-linux-packages.sh --deb-only` bauen.
 
 #### Arch Linux
 
-Für Arch Linux wird das AppImage verwendet, da `.deb` dort nicht nativ unterstützt wird:
+Für Arch Linux wird ein natives PKGBUILD-Paket verwendet:
 
 ```bash
-sudo pacman -S jdk-openjdk maven xdg-utils libxrandr libxinerama fontconfig alsa-lib
-# appimagetool aus dem AUR installieren, falls es nicht bereits verfügbar ist
+sudo pacman -S jdk-openjdk maven xdg-utils libxrandr libxinerama fontconfig alsa-lib base-devel
 cd minecraft-launcher
-bash ./build-linux-packages.sh --appimage-only
-./target/installers/NeoKit-Launcher-1.0.0-*.AppImage
+makepkg -si
 ```
 
-Alternativ kann `bash ./build-linux-packages.sh --arch` verwendet werden. Das Arch-Alias
-erzeugt ausschließlich das AppImage und überspringt damit den Debian-Paketbau.
-Eine Vorlage für ein natives Arch-Paket liegt in `minecraft-launcher/PKGBUILD`.
+Das native Arch-Paket installiert das Launcher-JAR unter `/usr/share/neokit-launcher/`
+und einen Startbefehl unter `/usr/bin/neokit-launcher`.
 
 Für einen Quellstart kannst du weiterhin Java 25+ und Maven verwenden:
 

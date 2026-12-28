@@ -5,29 +5,26 @@ pkgdesc="Modern cross-platform Minecraft launcher"
 arch=('x86_64' 'aarch64')
 url="https://github.com/Leonard1606/Neokit"
 license=('MIT')
-depends=('xdg-utils' 'libxrandr' 'libxinerama' 'fontconfig' 'alsa-lib')
-makedepends=('jdk-openjdk' 'maven' 'appimagetool-bin')
+depends=('java-runtime>=25' 'xdg-utils' 'libxrandr' 'libxinerama' 'fontconfig' 'alsa-lib')
+makedepends=('java-environment>=25' 'maven')
 source=("git+https://github.com/Leonard1606/Neokit.git")
 sha256sums=('SKIP')
 
 build() {
   cd "$srcdir/Neokit/minecraft-launcher"
-  bash ./build-linux-packages.sh --appimage-only
+  mvn -f pom.xml clean package
 }
 
 package() {
   cd "$srcdir/Neokit/minecraft-launcher"
 
-  local appimage
-  appimage=$(printf '%s\n' target/installers/*.AppImage | head -n 1)
-  install -Dm755 "$appimage" "$pkgdir/opt/neokit-launcher/NeoKit-Launcher.AppImage"
+  install -Dm644 "target/minecraft-launcher-$pkgver.jar" \
+    "$pkgdir/usr/share/neokit-launcher/neokit-launcher.jar"
   install -Dm644 src/main/resources/icon.png "$pkgdir/usr/share/pixmaps/neokit-launcher.png"
-  mkdir -p "$pkgdir/usr/bin"
-  cat > "$pkgdir/usr/bin/neokit-launcher" <<'EOF'
+  install -Dm755 /dev/stdin "$pkgdir/usr/bin/neokit-launcher" <<'EOF'
 #!/bin/sh
-exec /opt/neokit-launcher/NeoKit-Launcher.AppImage "$@"
+exec java -jar /usr/share/neokit-launcher/neokit-launcher.jar "$@"
 EOF
-  chmod 755 "$pkgdir/usr/bin/neokit-launcher"
 
   mkdir -p "$pkgdir/usr/share/applications"
   cat > "$pkgdir/usr/share/applications/neokit-launcher.desktop" <<'EOF'
@@ -40,5 +37,5 @@ Type=Application
 Categories=Game;
 Terminal=false
 EOF
-  install -Dm644 LICENSE.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$srcdir/Neokit/LICENSE.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
