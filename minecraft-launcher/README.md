@@ -38,9 +38,18 @@ Für Arch Linux wird ein natives PKGBUILD-Paket verwendet:
 
 ```bash
 sudo pacman -S jdk-openjdk maven xdg-utils libxrandr libxinerama fontconfig alsa-lib base-devel
+archlinux-java status
+sudo archlinux-java set java-25-openjdk
+unset JAVA_HOME
+java -version
+mvn -version
 cd minecraft-launcher
 makepkg -si
 ```
+
+Maven muss hier Java 25 oder höher anzeigen. Falls `mvn -version` weiterhin Java 21
+anzeigt, zeigt `JAVA_HOME` möglicherweise noch auf das alte JDK. Entferne oder korrigiere
+diese Umgebungsvariable, bevor du den Paketbau startest.
 
 Das native Arch-Paket installiert das Launcher-JAR unter `/usr/share/neokit-launcher/`
 und einen Startbefehl unter `/usr/bin/neokit-launcher`.
