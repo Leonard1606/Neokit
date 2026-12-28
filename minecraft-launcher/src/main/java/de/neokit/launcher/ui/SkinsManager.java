@@ -24,7 +24,10 @@ import com.google.gson.reflect.TypeToken;
 public class SkinsManager {
     private static final Path SKINS_DIR = PlatformPaths.getDataDirectory("skins");
     private static final Path SKINS_FILE = SKINS_DIR.resolve("presets.json");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Gson GSON = new GsonBuilder()
+            .setPrettyPrinting()
+            .registerTypeAdapter(Color.class, new SkinColorTypeAdapter())
+            .create();
     private static final List<SkinPreset> customPresets = new ArrayList<>();
     private static final List<SkinPreset> builtInPresets = new ArrayList<>();
 
