@@ -251,6 +251,7 @@ public class JavaDetector {
         }
 
         String[] candidates = {
+            "/usr/lib/jvm/java-25-openjdk/bin/java",
             "/usr/lib/jvm/java-21-openjdk/bin/java",
             "/usr/lib/jvm/java-17-openjdk/bin/java",
             "/usr/lib/jvm/java-11-openjdk/bin/java",

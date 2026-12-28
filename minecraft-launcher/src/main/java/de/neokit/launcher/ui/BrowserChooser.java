@@ -353,22 +353,25 @@ public class BrowserChooser {
         String[] names = {"google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
                           "firefox", "mozilla-firefox", "brave-browser", "opera", "vivaldi",
                           "microsoft-edge", "microsoft-edge-stable", "edge"};
+        String path = System.getenv("PATH");
         for (String name : names) {
-            try {
-                ProcessBuilder pb = new ProcessBuilder("which", name);
-                Process p = pb.start();
-                try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
-                    String line = reader.readLine();
-                    if (line != null && !line.isEmpty()) {
-                        String display = name;
-                        if (name.contains("chrome")) display = "Google Chrome";
-                        else if (name.contains("firefox")) display = "Mozilla Firefox";
-                        else if (name.contains("edge")) display = "Microsoft Edge";
-                        else display = Character.toUpperCase(name.charAt(0)) + name.substring(1).replace("-", " ");
-                        list.add(new BrowserEntry(display, line));
-                    }
+            if (path == null) break;
+            String resolved = null;
+            for (String directory : path.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
+                if (directory.isBlank()) continue;
+                Path candidate = Path.of(directory).resolve(name);
+                if (Files.isExecutable(candidate)) {
+                    resolved = candidate.toAbsolutePath().normalize().toString();
+                    break;
                 }
-            } catch (Exception ignored) {}
+            }
+            if (resolved == null) continue;
+            String display = name;
+            if (name.contains("chrome")) display = "Google Chrome";
+            else if (name.contains("firefox")) display = "Mozilla Firefox";
+            else if (name.contains("edge")) display = "Microsoft Edge";
+            else display = Character.toUpperCase(name.charAt(0)) + name.substring(1).replace("-", " ");
+            list.add(new BrowserEntry(display, resolved));
         }
     }
 

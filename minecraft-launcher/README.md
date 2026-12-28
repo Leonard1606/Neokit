@@ -30,13 +30,29 @@ cd minecraft-launcher
 bash ./build-linux-packages.sh
 ```
 
-Die Pakete liegen danach in `target/installers/linux/`. Das `.deb` deklariert X11-, Fontconfig-
+Die Pakete liegen danach in `target/installers/`. Das `.deb` deklariert X11-, Fontconfig-
 und Audio-Laufzeitbibliotheken als Paketabhängigkeiten. Ein AppImage enthält die
 Launcher-Runtime, benötigt aber weiterhin die grundlegenden Grafikbibliotheken des Linux-Hosts.
 Die Linux-Paketquelle enthält nur das Launcher-JAR und die Linux-Runtime; Minecraft-Dateien,
 Caches und persönliche Einstellungen werden nicht mitinstalliert.
 Falls `appimagetool` fehlt, kannst du das `.deb` separat mit
 `bash ./build-linux-packages.sh --deb-only` bauen.
+
+#### Arch Linux
+
+Für Arch Linux wird das AppImage verwendet, da `.deb` dort nicht nativ unterstützt wird:
+
+```bash
+sudo pacman -S jdk-openjdk maven xdg-utils libxrandr libxinerama fontconfig alsa-lib
+# appimagetool aus dem AUR installieren, falls es nicht bereits verfügbar ist
+cd minecraft-launcher
+bash ./build-linux-packages.sh --appimage-only
+./target/installers/NeoKit-Launcher-1.0.0-*.AppImage
+```
+
+Alternativ kann `bash ./build-linux-packages.sh --arch` verwendet werden. Das Arch-Alias
+erzeugt ausschließlich das AppImage und überspringt damit den Debian-Paketbau.
+Eine Vorlage für ein natives Arch-Paket liegt in `minecraft-launcher/PKGBUILD`.
 
 Für einen Quellstart kannst du weiterhin Java 25+ und Maven verwenden:
 
