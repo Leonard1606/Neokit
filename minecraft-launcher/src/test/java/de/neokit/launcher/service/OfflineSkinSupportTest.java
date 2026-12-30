@@ -2,6 +2,7 @@ package de.neokit.launcher.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import de.neokit.launcher.ui.SkinsManager;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -9,6 +10,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OfflineSkinSupportTest {
     @TempDir
@@ -20,6 +23,25 @@ class OfflineSkinSupportTest {
 
         assertEquals(versionId, OfflineSkinSupport.prepareForLaunch(
                 versionId, "offline", tempDirectory, false));
+    }
+
+    @Test
+    void removesManagedSkinModWhenOfflineSkinSupportIsDisabled() throws Exception {
+        String versionId = "1.20.4-fabric";
+        Path modFile = tempDirectory.resolve("versions").resolve(versionId).resolve("mods")
+                .resolve("CustomSkinLoader.jar");
+        Files.createDirectories(modFile.getParent());
+        Files.writeString(modFile, "previous skin mod");
+
+        assertEquals(versionId, OfflineSkinSupport.prepareForLaunch(
+                versionId, "offline", tempDirectory, false));
+        assertFalse(Files.exists(modFile));
+    }
+
+    @Test
+    void noSkinPresetIsAvailableAndBuiltIn() {
+        assertEquals("No Skin", SkinsManager.getPresetById(SkinsManager.NO_SKIN_ID).getName());
+        assertTrue(SkinsManager.getPresetById(SkinsManager.NO_SKIN_ID).isBuiltIn());
     }
 
     @Test

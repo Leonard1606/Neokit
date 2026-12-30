@@ -32,20 +32,28 @@ public final class OfflineSkinSupport {
     private OfflineSkinSupport() {
     }
 
+    public static String prepareForLaunch(String selectedVersionId, String authMode, Path minecraftDirectory)
+            throws Exception {
+        return prepareForLaunch(selectedVersionId, authMode, minecraftDirectory, true);
+    }
+
     public static String prepareForLaunch(String selectedVersionId, String authMode, Path minecraftDirectory,
                                           boolean offlineSkinEnabled)
             throws Exception {
         if (!offlineSkinEnabled || !"offline".equalsIgnoreCase(authMode)) {
+            removeManagedSkinMod(selectedVersionId, minecraftDirectory);
             return selectedVersionId;
         }
 
         SkinPreset selectedSkin = SkinsManager.getCurrentSkin();
         if (selectedSkin.isBuiltIn()) {
+            removeManagedSkinMod(selectedVersionId, minecraftDirectory);
             return selectedVersionId;
         }
 
         Path skinFile = localSkinFile(selectedSkin);
         if (skinFile == null) {
+            removeManagedSkinMod(selectedVersionId, minecraftDirectory);
             return selectedVersionId;
         }
         SkinTextureValidator.validate(skinFile);
@@ -190,6 +198,13 @@ public final class OfflineSkinSupport {
 
     private static Path modPath(Path minecraftDirectory, String versionId) {
         return minecraftDirectory.resolve("versions").resolve(versionId).resolve("mods").resolve(MOD_FILE_NAME);
+    }
+
+    private static void removeManagedSkinMod(String versionId, Path minecraftDirectory) throws IOException {
+        if (versionId == null || versionId.isBlank()) {
+            return;
+        }
+        Files.deleteIfExists(modPath(minecraftDirectory, versionId));
     }
 
     static ExternalLoaderProfile readExternalLoaderProfile(String versionId, Path minecraftDirectory)

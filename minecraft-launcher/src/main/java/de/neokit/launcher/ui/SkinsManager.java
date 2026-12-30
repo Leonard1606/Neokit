@@ -22,6 +22,8 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 
 public class SkinsManager {
+    public static final String NO_SKIN_ID = "none";
+
     private static final Path SKINS_DIR = PlatformPaths.getDataDirectory("skins");
     private static final Path SKINS_FILE = SKINS_DIR.resolve("presets.json");
     private static final Gson GSON = new GsonBuilder()
@@ -34,6 +36,7 @@ public class SkinsManager {
     static {
         builtInPresets.add(new SkinPreset("steve", "Steve", "The classic Minecraft skin", "steve", new Color(0x00AAAA), true, SkinPreset.ModelType.CLASSIC));
         builtInPresets.add(new SkinPreset("alex", "Alex", "The slim-armed default skin", "alex", new Color(0x00CC44), true, SkinPreset.ModelType.SLIM));
+        builtInPresets.add(new SkinPreset(NO_SKIN_ID, "No Skin", "Play without a custom or imported skin", "", new Color(0x6B7280), true, SkinPreset.ModelType.CLASSIC));
         builtInPresets.add(new SkinPreset("herobrine", "Herobrine", "The mysterious legend", "herobrine", new Color(0xCC0000), true, SkinPreset.ModelType.CLASSIC));
         builtInPresets.add(new SkinPreset("enderman", "Enderman", "A dark creature from the End", "enderman", new Color(0x1A1A2E), true, SkinPreset.ModelType.CLASSIC));
         builtInPresets.add(new SkinPreset("creeper", "Creeper", "The iconic green explosive", "creeper", new Color(0x00CC00), true, SkinPreset.ModelType.CLASSIC));

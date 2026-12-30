@@ -836,6 +836,7 @@ public class SkinsPanel extends JPanel {
     private void loadSkinImage(SkinPreset preset) {
         String id = preset.getId();
         if (imageCache.containsKey(id)) return;
+        if (SkinsManager.NO_SKIN_ID.equals(id)) return;
 
         if ("account".equals(id)) {
             if (accountSkinImage != null) {
