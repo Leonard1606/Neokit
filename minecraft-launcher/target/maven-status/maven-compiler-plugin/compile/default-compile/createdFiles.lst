@@ -10,6 +10,7 @@ de/neokit/launcher/utils/NeoKitLogger.class
 de/neokit/launcher/ui/SkinsPanel$3.class
 de/neokit/launcher/ui/MainWindow$4.class
 de/neokit/launcher/ui/UIScale$1.class
+de/neokit/launcher/service/LauncherStatusService.class
 de/neokit/launcher/service/MicrosoftAuthService$DeviceCodeResult.class
 de/neokit/launcher/framework/events/LaunchEvent.class
 de/neokit/launcher/service/ModrinthServiceImpl.class
@@ -45,7 +46,9 @@ de/neokit/launcher/modrinth/ModrinthSearchResult.class
 de/neokit/launcher/config/ConfigManager.class
 de/neokit/launcher/loader/LoaderRegistry$1.class
 de/neokit/launcher/service/ConfigService.class
+de/neokit/launcher/ui/UpdateStatusPanel.class
 de/neokit/launcher/ui/home/HomePanel$QuickPlayCard$1.class
+de/neokit/launcher/ui/UpdateStatusPanel$1.class
 de/neokit/launcher/ui/MainWindow$10.class
 de/neokit/launcher/service/VersionService.class
 de/neokit/launcher/service/AssetDownloader.class
@@ -96,9 +99,11 @@ de/neokit/launcher/modrinth/ModrinthSearchResult$Hit.class
 de/neokit/launcher/service/GameProcessBuilder.class
 de/neokit/launcher/modrinth/ModrinthVersion.class
 de/neokit/launcher/ui/ToastNotification.class
+de/neokit/launcher/service/OfflineSkinSupport.class
 de/neokit/launcher/ui/ThemeManager.class
 de/neokit/launcher/ui/FlowGridLayout.class
 de/neokit/launcher/framework/events/AuthEvent$Type.class
+de/neokit/launcher/service/LauncherStatusService$DependencyStatus.class
 de/neokit/launcher/version_manager/ZonedDateTimeTypeAdapter.class
 de/neokit/launcher/ui/NeoKitButton$1.class
 de/neokit/launcher/mod/ModRegistry$Entry.class
@@ -107,7 +112,10 @@ de/neokit/launcher/launcher_core/JavaRuntimeManager.class
 de/neokit/launcher/ui/SkinRenderer3D$Part.class
 de/neokit/launcher/ui/IconGenerator$Icon.class
 de/neokit/launcher/service/MicrosoftAuthService$AuthResult.class
+de/neokit/launcher/ui/UpdateStatusPanel$StatusSnapshot.class
+de/neokit/launcher/ui/SkinColorTypeAdapter.class
 de/neokit/launcher/mod/ModPipeline$InstallResult.class
+de/neokit/launcher/service/MinecraftSkinService.class
 de/neokit/launcher/ui/performance/TileTheme.class
 de/neokit/launcher/modrinth/ModrinthApi$DownloadProgress.class
 de/neokit/launcher/ui/UIAnimator.class
@@ -129,6 +137,7 @@ de/neokit/launcher/ui/MainWindow$11.class
 de/neokit/launcher/ui/auth/MicrosoftAuthProvider$Callback.class
 de/neokit/launcher/ui/performance/PerformancePanel.class
 de/neokit/launcher/ui/UIAnimator$ColorSetter.class
+de/neokit/launcher/service/MinecraftSkinService$SkinUploadException.class
 de/neokit/launcher/ui/UIFactory$4.class
 de/neokit/launcher/ui/TabScroll.class
 de/neokit/launcher/version_manager/VersionManifest.class
@@ -140,6 +149,7 @@ de/neokit/launcher/ui/NeoKitButton.class
 de/neokit/launcher/ui/performance/PresetTile.class
 de/neokit/launcher/ui/SkinsManager$1.class
 de/neokit/launcher/ui/ThemeManager$Theme.class
+de/neokit/launcher/service/LauncherStatusService$UpdateStatus.class
 de/neokit/launcher/ui/SkinsPanel.class
 de/neokit/launcher/ui/MainWindow$2.class
 de/neokit/launcher/ui/NeoKitButton$2.class
@@ -157,6 +167,7 @@ de/neokit/launcher/ui/MainWindow$6.class
 de/neokit/launcher/optifine/OptifineManager$OptifineBuild.class
 de/neokit/launcher/utils/ShutdownManager.class
 de/neokit/launcher/version_manager/Version.class
+de/neokit/launcher/utils/SkinTextureValidator.class
 de/neokit/launcher/ui/UIFactory.class
 de/neokit/launcher/modrinth/ModrinthVersion$ModFile.class
 de/neokit/launcher/ui/auth/AuthManager.class
@@ -167,6 +178,7 @@ de/neokit/launcher/service/MicrosoftAuthService$XblAuthResult.class
 de/neokit/launcher/optifine/OptifineManager.class
 de/neokit/launcher/version_manager/Version$Type.class
 de/neokit/launcher/ui/ProfileManagerDialog.class
+de/neokit/launcher/service/OfflineSkinSupport$ExternalLoaderProfile.class
 de/neokit/launcher/service/NativeExtractor.class
 de/neokit/launcher/ui/home/HomePanel$HeroArtwork.class
 de/neokit/launcher/ui/home/HomePanel$LaunchHeroCard.class

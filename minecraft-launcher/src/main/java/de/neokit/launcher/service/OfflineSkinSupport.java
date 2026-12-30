@@ -32,9 +32,10 @@ public final class OfflineSkinSupport {
     private OfflineSkinSupport() {
     }
 
-    public static String prepareForLaunch(String selectedVersionId, String authMode, Path minecraftDirectory)
+    public static String prepareForLaunch(String selectedVersionId, String authMode, Path minecraftDirectory,
+                                          boolean offlineSkinEnabled)
             throws Exception {
-        if (!"offline".equalsIgnoreCase(authMode)) {
+        if (!offlineSkinEnabled || !"offline".equalsIgnoreCase(authMode)) {
             return selectedVersionId;
         }
 

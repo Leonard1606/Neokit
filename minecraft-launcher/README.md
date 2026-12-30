@@ -116,7 +116,8 @@ die originale Vanilla-Version bleibt unverändert. Dafür wird CustomSkinLoader 
 Modrinth geladen und per SHA-1 geprüft. Der erste Download braucht Internet; die installierte Mod
 und der lokale Skin funktionieren danach ohne Skin-Server. Der Offline-Spielername muss 1–16
 Zeichen aus Buchstaben, Ziffern oder `_` enthalten. Standalone-OptiFine-Profile werden nicht
-automatisch verändert.
+automatisch verändert. Die Offline-Skin-Unterstützung lässt sich in den
+Authentifizierungseinstellungen ein- und ausschalten.
 
 Alle Einstellungen werden in der Konfigurationsdatei gespeichert:
 

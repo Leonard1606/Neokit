@@ -1,7 +1,12 @@
+de/neokit/launcher/launcher_core/CrashLogAnalyzerTest.class
+de/neokit/launcher/ui/SkinColorTypeAdapterTest.class
+de/neokit/launcher/utils/SkinTextureValidatorTest.class
+de/neokit/launcher/service/LauncherStatusServiceTest.class
 de/neokit/launcher/launcher_core/JavaRuntimePermissionsTest.class
 de/neokit/launcher/launcher_core/JavaRuntimeManagerTest.class
 de/neokit/launcher/config/ConfigManagerTest.class
 de/neokit/launcher/launcher_core/GpuDetectorTest.class
 de/neokit/launcher/mod/ModMetaReaderTest.class
+de/neokit/launcher/service/OfflineSkinSupportTest.class
 de/neokit/launcher/utils/DownloadUtilsTest.class
 de/neokit/launcher/utils/PlatformPathsTest.class

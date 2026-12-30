@@ -188,6 +188,9 @@ public class ConfigManager {
     public static String getSkinUrl() { return config.skinUrl; }
     public static void setSkinUrl(String v) { config.skinUrl = v; saveConfig(); }
 
+    public static boolean isOfflineSkinEnabled() { return config.offlineSkinEnabled; }
+    public static void setOfflineSkinEnabled(boolean v) { config.offlineSkinEnabled = v; saveConfig(); }
+
     public static boolean isOptifineEnabled() { return config.optifineEnabled; }
     public static void setOptifineEnabled(boolean v) { config.optifineEnabled = v; saveConfig(); }
 
@@ -318,6 +321,7 @@ public class ConfigManager {
         public String currentSkinId = "steve";
         public String jvmArgs = "";
         public String skinUrl = "";
+        public boolean offlineSkinEnabled = true;
         public boolean optifineEnabled = false;
         public int fpsLimit = 0;
         public String graphicsQuality = "fast";

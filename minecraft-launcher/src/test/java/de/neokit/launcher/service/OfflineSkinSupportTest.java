@@ -15,6 +15,14 @@ class OfflineSkinSupportTest {
     Path tempDirectory;
 
     @Test
+    void doesNotPrepareOfflineSkinWhenDisabled() throws Exception {
+        String versionId = "1.8.9-OptiFine";
+
+        assertEquals(versionId, OfflineSkinSupport.prepareForLaunch(
+                versionId, "offline", tempDirectory, false));
+    }
+
+    @Test
     void prefersForgeForLegacyVersionsThatDoNotSupportFabric() {
         assertEquals(List.of("forge", "fabric", "quilt"),
                 OfflineSkinSupport.preferredLoaderOrder("1.8.9"));

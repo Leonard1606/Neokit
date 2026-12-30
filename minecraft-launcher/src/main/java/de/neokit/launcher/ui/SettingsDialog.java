@@ -40,6 +40,7 @@ public class SettingsDialog extends JDialog {
     private JComboBox<String> authModeComboBox;
     private JComboBox<String> maxRamBox, minRamBox;
     private JTextField usernameField;
+    private JCheckBox offlineSkinCheckBox;
     private JLabel authStatusLabel;
     private JButton msLoginBtn;
     private JLabel versionLabel;
@@ -350,6 +351,15 @@ public class SettingsDialog extends JDialog {
                 public void removeUpdate(javax.swing.event.DocumentEvent e) { updateAuthStatus(); }
             });
             return usernameField;
+        }));
+
+        panel.add(createFieldRow("Offline skin", "Use the selected imported skin when launching in offline mode", theme, fontName, uiFont, boldFont, smallFont, () -> {
+            offlineSkinCheckBox = new JCheckBox("Use selected skin in offline mode");
+            offlineSkinCheckBox.setFont(uiFont);
+            offlineSkinCheckBox.setForeground(theme.foreground);
+            offlineSkinCheckBox.setOpaque(false);
+            offlineSkinCheckBox.setFocusPainted(false);
+            return offlineSkinCheckBox;
         }));
 
         authStatusLabel = new JLabel(" ");
@@ -885,6 +895,7 @@ public class SettingsDialog extends JDialog {
         minecraftDirField.setText(ConfigManager.getMinecraftDirectory());
         authModeComboBox.setSelectedItem(ConfigManager.getAuthMode());
         usernameField.setText(ConfigManager.getUsername());
+        offlineSkinCheckBox.setSelected(ConfigManager.isOfflineSkinEnabled());
         if (maxRamBox != null) selectRamCombo(maxRamBox, ConfigManager.getMaxRam());
         if (minRamBox != null) selectRamCombo(minRamBox, ConfigManager.getMinRam());
         if (activeLoaderBox != null) activeLoaderBox.setSelectedItem(ConfigManager.getSelectedLoader());
@@ -1014,6 +1025,7 @@ public class SettingsDialog extends JDialog {
         ConfigManager.setMinecraftDirectory(md);
         ConfigManager.setAuthMode(authMode);
         ConfigManager.setUsername(username);
+        ConfigManager.setOfflineSkinEnabled(offlineSkinCheckBox.isSelected());
 
         if (maxRamBox != null && maxRamBox.getSelectedItem() != null) {
             ConfigManager.setMaxRam(parseRam((String) maxRamBox.getSelectedItem()));

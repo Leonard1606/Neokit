@@ -36,11 +36,14 @@
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/GameLaunchService.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/GameLaunchServiceImpl.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/GameProcessBuilder.java
+/workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/LauncherStatusService.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/LibraryResolver.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/MicrosoftAuthService.java
+/workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/MinecraftSkinService.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/ModrinthService.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/ModrinthServiceImpl.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/NativeExtractor.java
+/workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/OfflineSkinSupport.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/Services.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/VersionFileService.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/service/VersionService.java
@@ -56,6 +59,7 @@
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/PlatformFileChooser.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/ProfileManagerDialog.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/SettingsDialog.java
+/workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/SkinColorTypeAdapter.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/SkinPreset.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/SkinRenderer3D.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/SkinsManager.java
@@ -66,6 +70,7 @@
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/UIAnimator.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/UIFactory.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/UIScale.java
+/workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/UpdateStatusPanel.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/WrapText.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/auth/AuthDialog.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/ui/auth/AuthManager.java
@@ -90,6 +95,7 @@
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/utils/NeoKitLogger.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/utils/PlatformPaths.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/utils/ShutdownManager.java
+/workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/utils/SkinTextureValidator.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/utils/StringUtils.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/version_manager/Version.java
 /workspaces/Neokit/minecraft-launcher/src/main/java/de/neokit/launcher/version_manager/VersionManager.java

@@ -46,7 +46,8 @@ public class GameLauncher {
                 String resolvedJavaPath = JavaRuntimeManager.resolveJavaPath(javaPath, versionId, minecraftDir);
                 NeoKitLogger.info("Using Java for launch: " + resolvedJavaPath);
 
-                String launchVersion = OfflineSkinSupport.prepareForLaunch(versionId, authMode, minecraftDir);
+                String launchVersion = OfflineSkinSupport.prepareForLaunch(
+                        versionId, authMode, minecraftDir, ConfigManager.isOfflineSkinEnabled());
                 if (!launchVersion.equals(versionId)) {
                     ConfigManager.setLastVersion(launchVersion);
                     ConfigManager.syncLauncherProfiles();
