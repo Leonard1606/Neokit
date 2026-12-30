@@ -2,6 +2,7 @@ package de.neokit.launcher.service;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import de.neokit.launcher.utils.NeoKitLogger;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -21,6 +22,8 @@ import java.util.jar.Manifest;
 public final class LauncherStatusService {
     private static final URI LATEST_COMMIT_URI =
             URI.create("https://api.github.com/repos/Leonard1606/Neokit/commits/main");
+    private static final URI LATEST_RELEASE_URI =
+            URI.create("https://api.github.com/repos/Leonard1606/Neokit/releases/latest");
     private static final URI REPOSITORY_URI = URI.create("https://github.com/Leonard1606/Neokit");
     private static final int REQUIRED_JAVA_VERSION = 25;
 
@@ -54,6 +57,34 @@ public final class LauncherStatusService {
 
     public UpdateStatus checkForUpdates() throws IOException, InterruptedException {
         Instant buildTime = readBuildTime();
+        try {
+            HttpResponse<String> releaseResponse = send(LATEST_RELEASE_URI, "application/vnd.github+json");
+            if (releaseResponse.statusCode() == 200) {
+                JsonObject release = JsonParser.parseString(releaseResponse.body()).getAsJsonObject();
+                String tag = release.has("tag_name") && !release.get("tag_name").isJsonNull()
+                        ? release.get("tag_name").getAsString() : "";
+                String publishedAt = release.has("published_at") && !release.get("published_at").isJsonNull()
+                        ? release.get("published_at").getAsString() : null;
+                Instant releaseTime = publishedAt == null ? null : Instant.parse(publishedAt);
+                ReleaseAsset asset = findReleaseAsset(release);
+                if (asset != null && releaseTime != null) {
+                    String sha256Url = asset.sha256Url();
+                    return new UpdateStatus(
+                            releaseTime.isAfter(buildTime),
+                            "",
+                            releaseTime,
+                            buildTime,
+                            REPOSITORY_URI,
+                            tag,
+                            asset.name(),
+                            asset.downloadUrl(),
+                            sha256Url);
+                }
+            }
+        } catch (RuntimeException e) {
+            NeoKitLogger.warning("GitHub release update check failed: " + e.getMessage());
+        }
+
         HttpRequest request = HttpRequest.newBuilder(LATEST_COMMIT_URI)
                 .timeout(Duration.ofSeconds(8))
                 .header("Accept", "application/vnd.github+json")
@@ -82,11 +113,131 @@ public final class LauncherStatusService {
                 sha,
                 latestCommitTime,
                 buildTime,
-                REPOSITORY_URI);
+                REPOSITORY_URI,
+                "",
+                "",
+                "",
+                "");
     }
 
     static boolean isUpdateAvailable(Instant buildTime, Instant latestCommitTime) {
         return latestCommitTime.isAfter(buildTime);
+    }
+
+    public Path downloadUpdate(UpdateStatus update) throws IOException, InterruptedException {
+        if (update == null || update.assetUrl().isBlank()) {
+            throw new IOException("This update does not provide a downloadable installer.");
+        }
+
+        HttpRequest request = HttpRequest.newBuilder(URI.create(update.assetUrl()))
+                .timeout(Duration.ofMinutes(10))
+                .header("Accept", "application/octet-stream")
+                .header("User-Agent", "NeoKit-Launcher")
+                .GET()
+                .build();
+        Path tempDirectory = Files.createTempDirectory("neokit-update-");
+        Path destination = tempDirectory.resolve(update.assetName());
+        HttpResponse<Path> download = HTTP_CLIENT.send(
+                request, HttpResponse.BodyHandlers.ofFile(destination));
+
+        if (download.statusCode() < 200 || download.statusCode() >= 300) {
+            throw new IOException("Update download returned HTTP " + download.statusCode() + ".");
+        }
+        Path file = download.body();
+        verifySha256(file, update.sha256Url());
+        return file;
+    }
+
+    private void verifySha256(Path file, String sha256Url) throws IOException, InterruptedException {
+        if (sha256Url == null || sha256Url.isBlank()) {
+            return;
+        }
+        HttpResponse<String> response = send(URI.create(sha256Url), "text/plain");
+        if (response.statusCode() != 200) {
+            throw new IOException("Could not verify update checksum (HTTP " + response.statusCode() + ").");
+        }
+        String expected = response.body().trim().split("\\s+")[0].toLowerCase();
+        if (!expected.matches("[0-9a-f]{64}")) {
+            throw new IOException("The update checksum is invalid.");
+        }
+        String actual = sha256(file);
+        if (!expected.equals(actual)) {
+            throw new IOException("The downloaded update failed checksum verification.");
+        }
+    }
+
+    private static String sha256(Path file) throws IOException {
+        try (InputStream input = Files.newInputStream(file)) {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                digest.update(buffer, 0, read);
+            }
+            StringBuilder result = new StringBuilder();
+            for (byte value : digest.digest()) {
+                result.append(String.format("%02x", value));
+            }
+            return result.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IOException("SHA-256 is not available.", e);
+        }
+    }
+
+    private HttpResponse<String> send(URI uri, String accept) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(uri)
+                .timeout(Duration.ofSeconds(10))
+                .header("Accept", accept)
+                .header("User-Agent", "NeoKit-Launcher")
+                .GET()
+                .build();
+        return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static ReleaseAsset findReleaseAsset(JsonObject release) {
+        if (!release.has("assets") || !release.get("assets").isJsonArray()) {
+            return null;
+        }
+        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        String preferredExtension = os.contains("win") ? ".exe"
+                : os.contains("mac") ? ".dmg"
+                : ".deb";
+
+        ReleaseAsset preferred = null;
+        ReleaseAsset jarFallback = null;
+        for (com.google.gson.JsonElement element : release.getAsJsonArray("assets")) {
+            JsonObject asset = element.getAsJsonObject();
+            String name = asset.has("name") ? asset.get("name").getAsString().toLowerCase() : "";
+            String downloadUrl = asset.has("browser_download_url")
+                    ? asset.get("browser_download_url").getAsString() : "";
+            if (name.isBlank() || downloadUrl.isBlank()) {
+                continue;
+            }
+            if (name.endsWith(preferredExtension)) {
+                preferred = new ReleaseAsset(name, downloadUrl, findSiblingChecksum(release, name));
+            }
+            if (name.endsWith(".jar") && jarFallback == null) {
+                jarFallback = new ReleaseAsset(name, downloadUrl, findSiblingChecksum(release, name));
+            }
+        }
+        return preferred != null ? preferred : jarFallback;
+    }
+
+    private static String findSiblingChecksum(JsonObject release, String assetName) {
+        if (!release.has("assets") || !release.get("assets").isJsonArray()) {
+            return "";
+        }
+        String checksumName = assetName + ".sha256";
+        for (com.google.gson.JsonElement element : release.getAsJsonArray("assets")) {
+            JsonObject asset = element.getAsJsonObject();
+            if (!asset.has("name") || !asset.has("browser_download_url")) {
+                continue;
+            }
+            if (asset.get("name").getAsString().equalsIgnoreCase(checksumName)) {
+                return asset.get("browser_download_url").getAsString();
+            }
+        }
+        return "";
     }
 
     private static Instant readBuildTime() throws IOException {
@@ -167,5 +318,11 @@ public final class LauncherStatusService {
             String latestCommit,
             Instant latestCommitTime,
             Instant buildTime,
-            URI repositoryUrl) {}
+            URI repositoryUrl,
+            String releaseTag,
+            String assetName,
+            String assetUrl,
+            String sha256Url) {}
+
+    private record ReleaseAsset(String name, String downloadUrl, String sha256Url) {}
 }

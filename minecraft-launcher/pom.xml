@@ -160,6 +160,7 @@
                                     <mainClass>de.neokit.launcher.Main</mainClass>
                                     <manifestEntries>
                                         <Launcher-Build-Time>${maven.build.timestamp}</Launcher-Build-Time>
+                                        <Launcher-Version>${project.version}</Launcher-Version>
                                     </manifestEntries>
                                 </transformer>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>

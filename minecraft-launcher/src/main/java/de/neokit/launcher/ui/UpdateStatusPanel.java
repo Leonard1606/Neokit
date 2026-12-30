@@ -8,6 +8,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -21,9 +22,11 @@ public final class UpdateStatusPanel extends JPanel {
     private final JLabel updateStatus = new JLabel("Checking GitHub for updates...");
     private final JPanel dependencyList = new JPanel();
     private final JButton refreshButton;
+    private final JButton updateButton;
     private final JButton githubButton;
     private final Consumer<String> attentionListener;
     private boolean initialCheckPending = true;
+    private LauncherStatusService.UpdateStatus availableUpdate;
 
     public UpdateStatusPanel(ThemeManager.Theme theme, String fontName, Consumer<String> attentionListener) {
         super(new BorderLayout());
@@ -69,11 +72,15 @@ public final class UpdateStatusPanel extends JPanel {
         JPanel updateActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UIScale.px(8), 0));
         updateActions.setOpaque(false);
         refreshButton = UIFactory.createSecondaryButton("Check again", theme, fontName);
+        updateButton = UIFactory.createAccentButton("Update now", theme, fontName);
         githubButton = UIFactory.createAccentButton("Open GitHub", theme, fontName);
+        updateButton.setEnabled(false);
         githubButton.setEnabled(false);
         refreshButton.addActionListener(event -> refresh());
+        updateButton.addActionListener(event -> updateNow());
         githubButton.addActionListener(event -> openGitHub());
         updateActions.add(refreshButton);
+        updateActions.add(updateButton);
         updateActions.add(githubButton);
         updateCard.add(updateActions, BorderLayout.EAST);
         content.add(updateCard);
@@ -102,6 +109,7 @@ public final class UpdateStatusPanel extends JPanel {
         boolean notifyOnResult = initialCheckPending;
         initialCheckPending = false;
         refreshButton.setEnabled(false);
+        updateButton.setEnabled(false);
         githubButton.setEnabled(false);
         updateStatus.setForeground(theme.subtleText);
         updateStatus.setText("Checking GitHub for updates...");
@@ -209,22 +217,29 @@ public final class UpdateStatusPanel extends JPanel {
         if (snapshot.update() == null) {
             updateStatus.setText("Could not check GitHub: " + snapshot.error());
             updateStatus.setForeground(theme.warningColor);
+            updateButton.setEnabled(false);
             githubButton.setEnabled(true);
             return;
         }
 
         LauncherStatusService.UpdateStatus update = snapshot.update();
+        availableUpdate = update.updateAvailable() ? update : null;
         String latest = update.latestCommit().substring(0, Math.min(7, update.latestCommit().length()));
         String date = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z")
                 .withZone(ZoneId.systemDefault())
                 .format(update.latestCommitTime());
         if (update.updateAvailable()) {
-            updateStatus.setText("A newer GitHub commit is available (" + latest + ", " + date
-                    + "). Open GitHub to review and install it.");
+            String releaseLabel = update.releaseTag().isBlank()
+                    ? "GitHub commit " + latest
+                    : "NeoKit " + update.releaseTag();
+            updateStatus.setText("An update is available: " + releaseLabel + " (" + date
+                    + ").");
             updateStatus.setForeground(theme.warningColor);
+            updateButton.setEnabled(!update.assetUrl().isBlank());
         } else {
             updateStatus.setText("This build is current with the latest GitHub commit (" + latest + ").");
             updateStatus.setForeground(theme.successColor);
+            updateButton.setEnabled(false);
         }
         githubButton.setEnabled(true);
     }
@@ -232,7 +247,62 @@ public final class UpdateStatusPanel extends JPanel {
     private void showUpdateError(String message) {
         updateStatus.setText(message);
         updateStatus.setForeground(theme.warningColor);
+        updateButton.setEnabled(false);
         githubButton.setEnabled(true);
+    }
+
+    private void updateNow() {
+        LauncherStatusService.UpdateStatus update = availableUpdate;
+        if (update == null || update.assetUrl().isBlank()) {
+            return;
+        }
+        int choice = JOptionPane.showConfirmDialog(
+                this,
+                "Download and open the NeoKit update (" + update.assetName() + ") now?",
+                "Install update",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE);
+        if (choice != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        updateButton.setEnabled(false);
+        refreshButton.setEnabled(false);
+        updateStatus.setText("Downloading " + update.assetName() + "... ");
+        updateStatus.setForeground(theme.subtleText);
+
+        new SwingWorker<Path, Void>() {
+            @Override
+            protected Path doInBackground() throws Exception {
+                return statusService.downloadUpdate(update);
+            }
+
+            @Override
+            protected void done() {
+                refreshButton.setEnabled(true);
+                try {
+                    Path downloaded = get();
+                    PlatformPaths.openPath(downloaded);
+                    updateStatus.setText("Update downloaded and installer opened: " + update.assetName());
+                    updateStatus.setForeground(theme.successColor);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    updateStatus.setText("Update download was interrupted.");
+                    updateStatus.setForeground(theme.warningColor);
+                } catch (ExecutionException e) {
+                    Throwable cause = e.getCause();
+                    NeoKitLogger.error("Could not download NeoKit update", cause);
+                    updateStatus.setText("Update download failed: " + cause.getMessage());
+                    updateStatus.setForeground(theme.errorColor);
+                    updateButton.setEnabled(true);
+                } catch (IOException e) {
+                    NeoKitLogger.error("Could not open downloaded NeoKit update", e);
+                    updateStatus.setText("Could not open installer: " + e.getMessage());
+                    updateStatus.setForeground(theme.errorColor);
+                    updateButton.setEnabled(true);
+                }
+            }
+        }.execute();
     }
 
     private void openGitHub() {
