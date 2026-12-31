@@ -4,26 +4,24 @@ import de.neokit.launcher.config.ConfigManager;
 import de.neokit.launcher.config.ConfigManager.LaunchProfile;
 
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
+
 import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+
+
 
 public class ProfileManagerDialog extends JDialog {
-    private final JFrame parent;
     private final ThemeManager.Theme theme;
     private final String fontName;
     private DefaultListModel<LaunchProfile> profileListModel;
     private JList<LaunchProfile> profileList;
     private JTextField nameField, versionField, javaArgsField, javaPathField;
-    private JCheckBox optifineCheck;
+    private JCheckBox optimistCheck;
     private JSpinner maxRamSpinner, minRamSpinner;
     private JPanel detailPanel;
     private boolean editing = false;
 
     public ProfileManagerDialog(JFrame parent) {
         super(parent, "Profile Manager", true);
-        this.parent = parent;
         this.theme = ThemeManager.getCurrentTheme();
         this.fontName = ThemeManager.getSystemFontName();
         setIconImages(IconGenerator.getAppIcons());
@@ -55,7 +53,7 @@ public class ProfileManagerDialog extends JDialog {
 
         JButton addBtn = UIFactory.createAccentButton(" + Add", theme, fontName);
         addBtn.setBorder(UIScale.border(6, 12, 6, 12));
-        addBtn.addActionListener(e -> addProfile());
+        addBtn.addActionListener(_ -> addProfile());
         leftHeader.add(addBtn, BorderLayout.EAST);
 
         leftPanel.add(leftHeader, BorderLayout.NORTH);
@@ -80,7 +78,7 @@ public class ProfileManagerDialog extends JDialog {
 
         JButton deleteBtn = UIFactory.createSecondaryButton("Delete", theme, fontName);
         deleteBtn.setBorder(UIScale.border(8, 16, 8, 16));
-        deleteBtn.addActionListener(e -> deleteProfile());
+        deleteBtn.addActionListener(_ -> deleteProfile());
         leftPanel.add(deleteBtn, BorderLayout.SOUTH);
 
         main.add(leftPanel, BorderLayout.WEST);
@@ -206,14 +204,14 @@ public class ProfileManagerDialog extends JDialog {
 
         detailPanel.add(Box.createVerticalStrut(UIScale.px(8)));
 
-        optifineCheck = new JCheckBox("OptiFine Enabled");
-        optifineCheck.setSelected(profile.optifineEnabled);
-        UIFactory.style(optifineCheck, fontName, Font.PLAIN, 12);
-        optifineCheck.setForeground(theme.foreground);
-        optifineCheck.setBackground(theme.cardBackground);
-        optifineCheck.setFocusPainted(false);
-        optifineCheck.setAlignmentX(Component.LEFT_ALIGNMENT);
-        detailPanel.add(optifineCheck);
+        optimistCheck = new JCheckBox("OptiFine Enabled");
+        optimistCheck.setSelected(profile.optifineEnabled);
+        UIFactory.style(optimistCheck, fontName, Font.PLAIN, 12);
+        optimistCheck.setForeground(theme.foreground);
+        optimistCheck.setBackground(theme.cardBackground);
+        optimistCheck.setFocusPainted(false);
+        optimistCheck.setAlignmentX(Component.LEFT_ALIGNMENT);
+        detailPanel.add(optimistCheck);
 
         detailPanel.add(Box.createVerticalStrut(UIScale.px(16)));
 
@@ -222,11 +220,11 @@ public class ProfileManagerDialog extends JDialog {
         btnRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JButton saveBtn = UIFactory.createAccentButton("Save", theme, fontName);
-        saveBtn.addActionListener(e -> saveProfile(profile));
+        saveBtn.addActionListener(_ -> saveProfile(profile));
         btnRow.add(saveBtn);
 
         JButton applyBtn = UIFactory.createSecondaryButton("Apply & Close", theme, fontName);
-        applyBtn.addActionListener(e -> {
+        applyBtn.addActionListener(_ -> {
             saveProfile(profile);
             ConfigManager.applyProfile(profile);
             dispose();
@@ -271,12 +269,20 @@ public class ProfileManagerDialog extends JDialog {
             profile.lastVersion = versionField.getText().trim();
             profile.jvmArgs = javaArgsField.getText().trim();
             profile.javaPath = javaPathField.getText().trim();
-            profile.optifineEnabled = optifineCheck.isSelected();
+            profile.optifineEnabled = optimistCheck.isSelected();
             profile.maxRam = (Integer) maxRamSpinner.getValue();
             profile.minRam = (Integer) minRamSpinner.getValue();
             ConfigManager.saveConfig();
             profileList.repaint();
         }
+    }
+
+    public boolean isEditing() {
+        return editing;
+    }
+
+    public void setEditing(boolean editing) {
+        this.editing = editing;
     }
 
     private class ProfileListRenderer extends DefaultListCellRenderer {

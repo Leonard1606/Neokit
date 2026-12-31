@@ -1,7 +1,6 @@
 package de.neokit.launcher.ui;
 
 import de.neokit.launcher.config.ConfigManager;
-import de.neokit.launcher.ui.DesignSystem;
 import de.neokit.launcher.launcher_core.GpuDetector;
 import de.neokit.launcher.launcher_core.JavaDetector;
 import de.neokit.launcher.loader.InstalledLoader;
@@ -19,7 +18,6 @@ import de.neokit.launcher.utils.NeoKitLogger;
 import de.neokit.launcher.utils.ShutdownManager;
 
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -33,7 +31,7 @@ import java.nio.file.Paths;
 
 public class SettingsDialog extends JDialog {
     private static final int SIDEBAR_WIDTH = 200;
-    private JFrame parentFrame;
+    private final JFrame parentFrame;
 
     private JTextField javaPathField, minecraftDirField;
     private JComboBox<String> themeComboBox;
@@ -44,12 +42,12 @@ public class SettingsDialog extends JDialog {
     private JCheckBox offlineSkinCheckBox;
     private JLabel authStatusLabel;
     private JButton msLoginBtn;
-    private JPanel[] tabPanels;
+    private final JPanel[] tabPanels;
     private int activeTabIndex = 0;
-    private JPanel[] tabButtons;
-    private JLabel[] tabIconLabels;
-    private JLabel[] tabTextLabels;
-    private JPanel contentContainer;
+    private final JPanel[] tabButtons;
+    private final JLabel[] tabIconLabels;
+    private final JLabel[] tabTextLabels;
+    private final JPanel contentContainer;
     private JComboBox<String> activeLoaderBox;
     private final IconGenerator.Icon[] tabIcons = {
         IconGenerator.Icon.SETTINGS_GENERAL, IconGenerator.Icon.SETTINGS_AUTH, IconGenerator.Icon.PERFORMANCE, IconGenerator.Icon.INFO, IconGenerator.Icon.SETTINGS_GENERAL
@@ -193,11 +191,11 @@ public class SettingsDialog extends JDialog {
         cancelBtn.setBorder(UIScale.border(8, 16, 8, 16));
         cancelBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         cancelBtn.setFocusPainted(false);
-        cancelBtn.addActionListener(e -> dispose());
+        cancelBtn.addActionListener(_ -> dispose());
 
         JButton saveBtn = UIFactory.createAccentButton("Save", theme, fontName);
         saveBtn.setBorder(UIScale.border(10, 20, 10, 20));
-        saveBtn.addActionListener(e -> onSave());
+        saveBtn.addActionListener(_ -> onSave());
 
         btnPanel.add(cancelBtn);
         btnPanel.add(saveBtn);
@@ -406,7 +404,7 @@ public class SettingsDialog extends JDialog {
         return panel;
     }
 
-    private JPanel createPerformanceTab(ThemeManager.Theme theme, String fontName, Font uiFont, Font boldFont, Font smallFont) {
+    private JPanel createPerformanceTab(ThemeManager.Theme theme, String fontName) {
         TileTheme tt = new TileTheme(theme, fontName);
 
         TabScroll panel = new TabScroll();
@@ -422,7 +420,7 @@ public class SettingsDialog extends JDialog {
         TileGroup memoryGroup = new TileGroup(tt, IconGenerator.Icon.INFO, "Memory Allocation");
         memoryGroup.getContentLayout().setBreakpoint(940, 2);
 
-        int maxOptionsCount = Math.max(1, Math.min(32, (int) totalGb));
+        int maxOptionsCount = Math.clamp((int) totalGb, 1, 32);
         String[] maxOptions = new String[maxOptionsCount];
         for (int i = 0; i < maxOptionsCount; i++) {
             maxOptions[i] = (i + 1) + " GB";
@@ -431,7 +429,7 @@ public class SettingsDialog extends JDialog {
         maxRamBox = maxRamTile.getCombo();
         selectRamCombo(maxRamBox, ConfigManager.getMaxRam());
 
-        int initialMinCount = Math.max(1, Math.min(ConfigManager.getMaxRam(), 16));
+        int initialMinCount = Math.clamp(ConfigManager.getMaxRam(), 1, 16);
         String[] minOptions = new String[initialMinCount];
         for (int i = 0; i < initialMinCount; i++) {
             minOptions[i] = (i + 1) + " GB";
@@ -506,7 +504,7 @@ public class SettingsDialog extends JDialog {
             .thenAccept(info -> SwingUtilities.invokeLater(() -> {
                 GpuDetector.GpuInfo gpu = info.gpus.isEmpty()
                         ? new GpuDetector.GpuInfo("Unknown GPU", "Unknown", 0, "Unknown")
-                        : info.gpus.get(0);
+                        : info.gpus.getFirst();
                 gpuRow.setValue(gpu.getDisplayName());
                 vramRow.setValue(gpu.getVramDisplay());
                 driverRow.setValue(gpu.driverVersion == null || gpu.driverVersion.isEmpty()
@@ -537,11 +535,11 @@ public class SettingsDialog extends JDialog {
         int curMin = parseRam((String) minRamBox.getSelectedItem());
         if (curMin <= 0) curMin = ConfigManager.getMinRam();
         minRamBox.removeAllItems();
-        int upper = Math.max(1, Math.min(max, 16));
+        int upper = Math.clamp(max, 1, 16);
         for (int i = 1; i <= upper; i++) {
             minRamBox.addItem(i + " GB");
         }
-        selectRamCombo(minRamBox, Math.min(Math.max(curMin, 1), upper));
+        selectRamCombo(minRamBox, Math.clamp(curMin, 1, upper));
     }
 
     private static int parseRam(String label) {
@@ -641,7 +639,7 @@ public class SettingsDialog extends JDialog {
 
         JLabel desc = new JLabel("<html><body style='width: 500px;'>" +
                 "Loaders let you run mods (Fabric, Quilt, Forge).<br>" +
-                "Select an active loader \u2013 the launcher installs it automatically on launch if missing.<br>" +
+                "Select an active loader – the launcher installs it automatically on launch if missing.<br>" +
                 "Installed loaders are stored offline in ./loaders/ and work without internet." +
                 "</body></html>");
         UIFactory.style(desc, fontName, Font.PLAIN, 13);
@@ -969,17 +967,17 @@ public class SettingsDialog extends JDialog {
                         status = "Online mode \u2014 " + ConfigManager.getUsername();
                         color = theme.successColor;
                     } else {
-                        status = "Online mode \u2014 Click 'Login with Microsoft'";
+                        status = "Online mode — Click 'Login with Microsoft'";
                         color = theme.warningColor;
                     }
                     break;
                 case "demo":
-                    status = "Demo mode \u2014 ready";
+                    status = "Demo mode — ready";
                     color = theme.successColor;
                     break;
                 case "offline":
                     if (username != null && !username.trim().isEmpty()) {
-                        status = "Offline mode \u2014 " + username.trim();
+                        status = "Offline mode — " + username.trim();
                         color = theme.successColor;
                     } else {
                         status = "Enter a username for offline mode";
@@ -1114,7 +1112,7 @@ public class SettingsDialog extends JDialog {
     private static final class DialogTitleBar extends JPanel {
         private Point dragOffset;
 
-        private DialogTitleBar(JDialog dialog, String title, ThemeManager.Theme theme, String fontName) {
+        private DialogTitleBar(JDialog dialog, String title, ThemeManager.Theme theme) {
             setLayout(new BorderLayout());
             setOpaque(true);
             setBackground(theme.toolbarBackground);
@@ -1137,7 +1135,7 @@ public class SettingsDialog extends JDialog {
             closeBtn.setToolTipText("Close");
             closeBtn.setPreferredSize(UIFactory.dim(40, DesignSystem.Sizes.TITLEBAR_HEIGHT));
             closeBtn.setIcon(IconGenerator.getIcon(IconGenerator.Icon.CLOSE, DesignSystem.Sizes.ICON_SIZE_SM, theme.textSecondary));
-            closeBtn.addActionListener(e -> dialog.dispose());
+            closeBtn.addActionListener(_ -> dialog.dispose());
             closeBtn.addMouseListener(new MouseAdapter() {
                 @Override public void mouseEntered(MouseEvent e) {
                     closeBtn.setBackground(theme.errorColor);

@@ -3,7 +3,6 @@ package de.neokit.launcher.ui;
 import de.neokit.launcher.utils.PlatformPaths;
 
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -35,7 +34,7 @@ public final class ErrorDialog {
 
         JButton copyLogs = UIFactory.createSecondaryButton("Copy logs", theme, fontName);
         copyLogs.setBorder(UIScale.border(8, 16, 8, 16));
-        copyLogs.addActionListener(event -> {
+        copyLogs.addActionListener(_ -> {
             try {
                 String logs = Files.readString(PlatformPaths.getLauncherLogFile());
                 Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
@@ -50,7 +49,7 @@ public final class ErrorDialog {
 
         JButton close = UIFactory.createAccentButton("Close", theme, fontName);
         close.setBorder(UIScale.border(10, 20, 10, 20));
-        close.addActionListener(event -> dialog.dispose());
+        close.addActionListener(_ -> dialog.dispose());
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         actions.setOpaque(false);
         actions.setBorder(UIScale.border(16, 0, 0, 0));
