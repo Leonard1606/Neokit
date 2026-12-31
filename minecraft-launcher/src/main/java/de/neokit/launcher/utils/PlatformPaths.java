@@ -1,6 +1,7 @@
 package de.neokit.launcher.utils;
 
 import java.awt.Desktop;
+import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
@@ -92,7 +93,7 @@ public final class PlatformPaths {
         if (path == null || path.isBlank()) {
             return Optional.empty();
         }
-        for (String directory : path.split(java.util.regex.Pattern.quote(System.getProperty("path.separator")))) {
+        for (String directory : path.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
             if (!directory.isBlank()) {
                 Path candidate = Path.of(directory).resolve(executable);
                 if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) {

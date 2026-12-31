@@ -376,5 +376,5 @@ public final class LauncherStatusService {
             String assetUrl,
             String sha256Url) {}
 
-    static record ReleaseAsset(String name, String downloadUrl, String sha256Url) {}
+    record ReleaseAsset(String name, String downloadUrl, String sha256Url) {}
 }

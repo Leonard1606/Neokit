@@ -5,7 +5,7 @@ import de.neokit.launcher.utils.NeoKitLogger;
 import de.neokit.launcher.utils.PlatformPaths;
 
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
+
 import java.awt.*;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -79,9 +79,9 @@ public final class UpdateStatusPanel extends JPanel {
         githubButton = UIFactory.createAccentButton("Open GitHub", theme, fontName);
         githubButton.setBorder(UIScale.border(10, 20, 10, 20));
         githubButton.setEnabled(false);
-        refreshButton.addActionListener(event -> refresh());
-        updateButton.addActionListener(event -> updateNow());
-        githubButton.addActionListener(event -> openGitHub());
+        refreshButton.addActionListener(_ -> refresh());
+        updateButton.addActionListener(_ -> updateNow());
+        githubButton.addActionListener(_ -> openGitHub());
         updateActions.add(refreshButton);
         updateActions.add(updateButton);
         updateActions.add(githubButton);
