@@ -153,11 +153,26 @@ Unter Linux sind die tatsächlichen Speicherorte die oben genannten XDG-Verzeich
 ## Fehlerbehebung
 
 ### Updates und fehlende Abhängigkeiten
-Der Tab „System Status“ prüft beim Start, ob der neueste GitHub-Commit neuer als der installierte
-Launcher-Build ist, und zeigt fehlende Java-/Linux-Laufzeitabhängigkeiten an. Bei einem verfügbaren
-GitHub-Release lädt „Update now“ das passende Paket oder den passenden Installer herunter und öffnet
-ihn für die Installation. Wenn kein passendes Release-Asset vorhanden ist, öffnet „Open GitHub“
-das Repository für eine manuelle Aktualisierung.
+Der Tab „System Status“ prüft beim Start, ob der neueste GitHub-Commit bzw. das neueste GitHub-Release
+neuer als der installierte Launcher-Build ist, und zeigt fehlende Java-/Linux-Laufzeitabhängigkeiten an.
+Für einen Direktdownload muss ein GitHub-Release mit einem passenden Asset veröffentlicht sein
+(optional mit `<Asset>.sha256` zur Prüfsummenverifikation). Der Launcher lädt dann das für das
+Betriebssystem passende Paket nach `~/.cache/neokit/updates/` (Linux) bzw. `./updates/` (Windows)
+und öffnet es per `xdg-open` bzw. Desktop-Handler.
+
+Unter Linux richtet sich die Asset-Auswahl nach `/etc/os-release`:
+- Arch / Manjaro / EndeavourOS: `.AppImage`, sonst `.jar`
+- Debian / Ubuntu / Mint: `.deb`, `.AppImage`, `.jar`
+- Fedora / RHEL / openSUSE: `.rpm`, `.AppImage`, `.jar`
+- sonstige Distributionen: `.AppImage`, `.deb`, `.rpm`, `.jar`
+
+`xdg-utils` (`xdg-open`) wird zum Öffnen benötigt; schlägt das Öffnen fehl, zeigt der Tab den
+heruntergeladenen Pfad und den passenden Installationsbefehl an (z. B. `sudo apt install <Pfad>`,
+`sudo dnf install <Pfad>` oder `java -jar <Pfad>`). Ist noch kein Release-Asset veröffentlicht,
+bietet „Update instructions“ die passenden Befehle für die Aktualisierung aus dem Quelltext an:
+auf Arch `makepkg -si` im Paketverzeichnis, auf Debian-basierten Systemen
+`git pull && cd minecraft-launcher && bash ./build-linux-packages.sh` gefolgt von
+`sudo apt install ./target/installers/*.deb`. Alternativ öffnet „Open GitHub“ das Repository.
 
 ### "Java nicht gefunden"
 - Stelle sicher, dass Java 25+ installiert ist

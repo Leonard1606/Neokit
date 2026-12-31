@@ -150,6 +150,7 @@ de\neokit\launcher\service\VersionService.class
 de\neokit\launcher\utils\SkinTextureValidator.class
 de\neokit\launcher\service\GameLaunchService.class
 de\neokit\launcher\framework\EventBus$EventHandler.class
+de\neokit\launcher\ui\UpdateStatusPanel$UpdateDownload.class
 de\neokit\launcher\ui\SettingsDialog$1.class
 de\neokit\launcher\ui\SkinRenderer3D$Face3D.class
 de\neokit\launcher\service\AssetDownloader.class

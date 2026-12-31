@@ -6,6 +6,8 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 public final class PlatformPaths {
     private static final String APP_DIRECTORY = "neokit";
@@ -63,7 +65,7 @@ public final class PlatformPaths {
 
     public static void openUrl(String url) throws IOException {
         if (isLinux()) {
-            new ProcessBuilder("xdg-open", url).start();
+            runXdgOpen(url);
         } else if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
             try {
                 Desktop.getDesktop().browse(URI.create(url));
@@ -77,11 +79,49 @@ public final class PlatformPaths {
 
     public static void openPath(Path path) throws IOException {
         if (isLinux()) {
-            new ProcessBuilder("xdg-open", path.toAbsolutePath().toString()).start();
+            runXdgOpen(path.toAbsolutePath().toString());
         } else if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
             Desktop.getDesktop().open(path.toFile());
         } else {
             throw new IOException("Opening folders is not supported on this system.");
+        }
+    }
+
+    public static Optional<Path> findExecutable(String executable) {
+        String path = System.getenv("PATH");
+        if (path == null || path.isBlank()) {
+            return Optional.empty();
+        }
+        for (String directory : path.split(java.util.regex.Pattern.quote(System.getProperty("path.separator")))) {
+            if (!directory.isBlank()) {
+                Path candidate = Path.of(directory).resolve(executable);
+                if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) {
+                    return Optional.of(candidate);
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static void runXdgOpen(String target) throws IOException {
+        if (findExecutable("xdg-open").isEmpty()) {
+            throw new IOException("xdg-open is missing. Install xdg-utils (e.g. 'sudo pacman -S xdg-utils') "
+                    + "or open the file manually: " + target);
+        }
+        try {
+            Process process = new ProcessBuilder("xdg-open", target).start();
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                // Still running: the desktop application was launched successfully.
+                return;
+            }
+            if (process.exitValue() != 0) {
+                throw new IOException("xdg-open failed (exit code " + process.exitValue()
+                        + "). No handler may be registered for this file type, or no desktop session is available."
+                        + " Target: " + target);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Opening was interrupted: " + target, e);
         }
     }
 

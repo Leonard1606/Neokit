@@ -234,13 +234,24 @@ public final class UpdateStatusPanel extends JPanel {
             String releaseLabel = update.releaseTag().isBlank()
                     ? "GitHub commit " + latest
                     : "NeoKit " + update.releaseTag();
-            updateStatus.setText("An update is available: " + releaseLabel + " (" + date
-                    + ").");
+            boolean hasAsset = !update.assetUrl().isBlank();
+            if (hasAsset) {
+                updateStatus.setText("An update is available: " + releaseLabel + " (" + date + ").");
+                updateButton.setText("Update now");
+            } else {
+                updateStatus.setText("An update is available: " + releaseLabel + " (" + date
+                        + "), but no GitHub Release package is published for this system yet.");
+                updateButton.setText("Update instructions");
+            }
             updateStatus.setForeground(theme.warningColor);
-            updateButton.setEnabled(!update.assetUrl().isBlank());
+            updateButton.setEnabled(true);
         } else {
-            updateStatus.setText("This build is current with the latest GitHub commit (" + latest + ").");
+            String baseline = latest.isBlank()
+                    ? (update.releaseTag().isBlank() ? "GitHub release" : "NeoKit " + update.releaseTag())
+                    : "GitHub commit (" + latest + ")";
+            updateStatus.setText("This build is current with the latest " + baseline + ".");
             updateStatus.setForeground(theme.successColor);
+            updateButton.setText("Update now");
             updateButton.setEnabled(false);
         }
         githubButton.setEnabled(true);
@@ -255,7 +266,11 @@ public final class UpdateStatusPanel extends JPanel {
 
     private void updateNow() {
         LauncherStatusService.UpdateStatus update = availableUpdate;
-        if (update == null || update.assetUrl().isBlank()) {
+        if (update == null) {
+            return;
+        }
+        if (update.assetUrl().isBlank()) {
+            showManualUpdateInstructions(update);
             return;
         }
         int choice = JOptionPane.showConfirmDialog(
@@ -273,38 +288,107 @@ public final class UpdateStatusPanel extends JPanel {
         updateStatus.setText("Downloading " + update.assetName() + "... ");
         updateStatus.setForeground(theme.subtleText);
 
-        new SwingWorker<Path, Void>() {
+        new SwingWorker<UpdateDownload, Void>() {
             @Override
-            protected Path doInBackground() throws Exception {
-                return statusService.downloadUpdate(update);
+            protected UpdateDownload doInBackground() throws Exception {
+                Path downloaded = statusService.downloadUpdate(update);
+                String openError = null;
+                try {
+                    PlatformPaths.openPath(downloaded);
+                } catch (IOException e) {
+                    NeoKitLogger.error("Could not open downloaded NeoKit update", e);
+                    openError = e.getMessage();
+                }
+                return new UpdateDownload(downloaded, openError);
             }
 
             @Override
             protected void done() {
                 refreshButton.setEnabled(true);
                 try {
-                    Path downloaded = get();
-                    PlatformPaths.openPath(downloaded);
-                    updateStatus.setText("Update downloaded and installer opened: " + update.assetName());
-                    updateStatus.setForeground(theme.successColor);
+                    UpdateDownload result = get();
+                    String hint = manualInstallHint(result.path());
+                    if (result.openError() == null) {
+                        updateStatus.setText("Update downloaded and opened: " + update.assetName()
+                                + (hint.isEmpty() ? "" : " | " + hint));
+                        updateStatus.setForeground(theme.successColor);
+                    } else {
+                        updateStatus.setText("Downloaded " + result.path().getFileName()
+                                + ", but it could not be opened: " + result.openError()
+                                + (hint.isEmpty() ? "" : " | " + hint));
+                        updateStatus.setForeground(theme.warningColor);
+                        updateButton.setEnabled(true);
+                    }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     updateStatus.setText("Update download was interrupted.");
                     updateStatus.setForeground(theme.warningColor);
+                    updateButton.setEnabled(true);
                 } catch (ExecutionException e) {
                     Throwable cause = e.getCause();
                     NeoKitLogger.error("Could not download NeoKit update", cause);
                     updateStatus.setText("Update download failed: " + cause.getMessage());
                     updateStatus.setForeground(theme.errorColor);
                     updateButton.setEnabled(true);
-                } catch (IOException e) {
-                    NeoKitLogger.error("Could not open downloaded NeoKit update", e);
-                    updateStatus.setText("Could not open installer: " + e.getMessage());
-                    updateStatus.setForeground(theme.errorColor);
-                    updateButton.setEnabled(true);
                 }
             }
         }.execute();
+    }
+
+    private void showManualUpdateInstructions(LauncherStatusService.UpdateStatus update) {
+        String versionLabel = !update.releaseTag().isBlank() ? update.releaseTag()
+                : !update.latestCommit().isBlank()
+                        ? "commit " + update.latestCommit().substring(0, Math.min(7, update.latestCommit().length()))
+                        : "";
+        StringBuilder message = new StringBuilder("<html><body style='width: 480px;'>"
+                + "No downloadable package is published for a GitHub Release on this system yet.<br><br>"
+                + "To install the latest version" + (versionLabel.isEmpty() ? "" : " (" + versionLabel + ")")
+                + ", update from source:<br>");
+        for (String command : manualUpdateCommands()) {
+            message.append("<code>").append(command.replace("&", "&amp;").replace("<", "&lt;"))
+                    .append("</code><br>");
+        }
+        message.append("<br>Or check the GitHub releases page for a new package.</body></html>");
+
+        int choice = JOptionPane.showConfirmDialog(this, message.toString(),
+                "Update NeoKit", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+        if (choice == JOptionPane.YES_OPTION) {
+            openGitHub();
+        }
+    }
+
+    private static List<String> manualUpdateCommands() {
+        if (!PlatformPaths.isLinux()) {
+            return List.of("git pull", "cd minecraft-launcher && mvn clean package");
+        }
+        String distro = LauncherStatusService.getLinuxDistribution().toLowerCase(java.util.Locale.ROOT);
+        if (distro.contains("arch") || distro.contains("manjaro") || distro.contains("endeavouros")) {
+            return List.of("cd minecraft-launcher", "makepkg -si");
+        }
+        return List.of("git pull",
+                "cd minecraft-launcher && bash ./build-linux-packages.sh",
+                "sudo apt install ./target/installers/*.deb");
+    }
+
+    private static String manualInstallHint(Path file) {
+        if (!PlatformPaths.isLinux()) {
+            return "";
+        }
+        String name = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        String path = file.toAbsolutePath().toString();
+        if (name.endsWith(".deb")) {
+            return "Manual install: sudo apt install " + path;
+        }
+        if (name.endsWith(".rpm")) {
+            return "Manual install: sudo dnf install " + path;
+        }
+        if (name.endsWith(".appimage")) {
+            return "Manual start: chmod +x " + path + " && " + path;
+        }
+        if (name.endsWith(".jar")) {
+            return "Manual start: java -jar " + path;
+        }
+        return "";
     }
 
     private void openGitHub() {
@@ -321,4 +405,6 @@ public final class UpdateStatusPanel extends JPanel {
             List<LauncherStatusService.DependencyStatus> dependencies,
             LauncherStatusService.UpdateStatus update,
             String error) {}
+
+    private record UpdateDownload(Path path, String openError) {}
 }

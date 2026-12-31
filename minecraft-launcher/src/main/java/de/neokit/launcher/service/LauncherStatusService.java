@@ -3,6 +3,7 @@ package de.neokit.launcher.service;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.neokit.launcher.utils.NeoKitLogger;
+import de.neokit.launcher.utils.PlatformPaths;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,13 +11,17 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.jar.Manifest;
 
 public final class LauncherStatusService {
@@ -45,7 +50,7 @@ public final class LauncherStatusService {
             addLibraryStatus(statuses, "Xinerama", "libXinerama.so.1");
             addLibraryStatus(statuses, "Fontconfig", "libfontconfig.so.1");
             addLibraryStatus(statuses, "ALSA", "libasound.so.2");
-            Optional<Path> xdgOpen = findExecutable("xdg-open");
+            Optional<Path> xdgOpen = PlatformPaths.findExecutable("xdg-open");
             statuses.add(new DependencyStatus(
                     "xdg-utils",
                     xdgOpen.isPresent(),
@@ -67,8 +72,7 @@ public final class LauncherStatusService {
                         ? release.get("published_at").getAsString() : null;
                 Instant releaseTime = publishedAt == null ? null : Instant.parse(publishedAt);
                 ReleaseAsset asset = findReleaseAsset(release);
-                if (asset != null && releaseTime != null) {
-                    String sha256Url = asset.sha256Url();
+                if (releaseTime != null) {
                     return new UpdateStatus(
                             releaseTime.isAfter(buildTime),
                             "",
@@ -76,9 +80,9 @@ public final class LauncherStatusService {
                             buildTime,
                             REPOSITORY_URI,
                             tag,
-                            asset.name(),
-                            asset.downloadUrl(),
-                            sha256Url);
+                            asset == null ? "" : asset.name(),
+                            asset == null ? "" : asset.downloadUrl(),
+                            asset == null ? "" : asset.sha256Url());
                 }
             }
         } catch (RuntimeException e) {
@@ -135,17 +139,39 @@ public final class LauncherStatusService {
                 .header("User-Agent", "NeoKit-Launcher")
                 .GET()
                 .build();
-        Path tempDirectory = Files.createTempDirectory("neokit-update-");
-        Path destination = tempDirectory.resolve(update.assetName());
+        Path updateDirectory = PlatformPaths.getCacheDirectory("updates");
+        Files.createDirectories(updateDirectory);
+        String fileName = Path.of(update.assetName()).getFileName().toString();
+        Path destination = updateDirectory.resolve(fileName);
         HttpResponse<Path> download = HTTP_CLIENT.send(
                 request, HttpResponse.BodyHandlers.ofFile(destination));
 
         if (download.statusCode() < 200 || download.statusCode() >= 300) {
+            Files.deleteIfExists(destination);
             throw new IOException("Update download returned HTTP " + download.statusCode() + ".");
         }
         Path file = download.body();
         verifySha256(file, update.sha256Url());
+        makeExecutableOnLinux(file);
         return file;
+    }
+
+    private static void makeExecutableOnLinux(Path file) {
+        if (!PlatformPaths.isLinux()) {
+            return;
+        }
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (!name.endsWith(".appimage") && !name.endsWith(".run") && !name.endsWith(".sh")) {
+            return;
+        }
+        try {
+            Files.setPosixFilePermissions(file, Set.of(
+                    PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE,
+                    PosixFilePermission.GROUP_READ, PosixFilePermission.GROUP_EXECUTE,
+                    PosixFilePermission.OTHERS_READ, PosixFilePermission.OTHERS_EXECUTE));
+        } catch (UnsupportedOperationException | IOException e) {
+            NeoKitLogger.warning("Could not mark update as executable: " + e.getMessage());
+        }
     }
 
     private void verifySha256(Path file, String sha256Url) throws IOException, InterruptedException {
@@ -195,32 +221,74 @@ public final class LauncherStatusService {
     }
 
     private static ReleaseAsset findReleaseAsset(JsonObject release) {
+        return findReleaseAsset(release, System.getProperty("os.name", ""), getLinuxDistribution());
+    }
+
+    static ReleaseAsset findReleaseAsset(JsonObject release, String osName, String linuxDistribution) {
         if (!release.has("assets") || !release.get("assets").isJsonArray()) {
             return null;
         }
-        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
-        String preferredExtension = os.contains("win") ? ".exe"
-                : os.contains("mac") ? ".dmg"
-                : ".deb";
-
-        ReleaseAsset preferred = null;
-        ReleaseAsset jarFallback = null;
-        for (com.google.gson.JsonElement element : release.getAsJsonArray("assets")) {
-            JsonObject asset = element.getAsJsonObject();
-            String name = asset.has("name") ? asset.get("name").getAsString().toLowerCase() : "";
-            String downloadUrl = asset.has("browser_download_url")
-                    ? asset.get("browser_download_url").getAsString() : "";
-            if (name.isBlank() || downloadUrl.isBlank()) {
-                continue;
-            }
-            if (name.endsWith(preferredExtension)) {
-                preferred = new ReleaseAsset(name, downloadUrl, findSiblingChecksum(release, name));
-            }
-            if (name.endsWith(".jar") && jarFallback == null) {
-                jarFallback = new ReleaseAsset(name, downloadUrl, findSiblingChecksum(release, name));
+        for (String extension : preferredExtensions(osName, linuxDistribution)) {
+            for (com.google.gson.JsonElement element : release.getAsJsonArray("assets")) {
+                JsonObject asset = element.getAsJsonObject();
+                String name = asset.has("name") ? asset.get("name").getAsString() : "";
+                String downloadUrl = asset.has("browser_download_url")
+                        ? asset.get("browser_download_url").getAsString() : "";
+                if (name.isBlank() || downloadUrl.isBlank()) {
+                    continue;
+                }
+                if (name.toLowerCase(Locale.ROOT).endsWith(extension)) {
+                    return new ReleaseAsset(name, downloadUrl, findSiblingChecksum(release, name));
+                }
             }
         }
-        return preferred != null ? preferred : jarFallback;
+        return null;
+    }
+
+    static List<String> preferredExtensions(String osName, String linuxDistribution) {
+        String os = osName.toLowerCase(Locale.ROOT);
+        if (os.contains("win")) {
+            return List.of(".exe", ".msi", ".jar");
+        }
+        if (os.contains("mac")) {
+            return List.of(".dmg", ".pkg", ".jar");
+        }
+        if (os.contains("linux")) {
+            String distro = linuxDistribution == null ? "" : linuxDistribution.toLowerCase(Locale.ROOT);
+            if (distro.contains("arch") || distro.contains("manjaro") || distro.contains("endeavouros")) {
+                return List.of(".appimage", ".jar");
+            }
+            if (distro.contains("fedora") || distro.contains("rhel") || distro.contains("suse")
+                    || distro.contains("centos") || distro.contains("rocky") || distro.contains("alma")) {
+                return List.of(".rpm", ".appimage", ".jar");
+            }
+            if (distro.contains("debian") || distro.contains("ubuntu") || distro.contains("mint")
+                    || distro.contains("pop") || distro.contains("kali")) {
+                return List.of(".deb", ".appimage", ".jar");
+            }
+            return List.of(".appimage", ".deb", ".rpm", ".jar");
+        }
+        return List.of(".jar");
+    }
+
+    public static String getLinuxDistribution() {
+        Path osRelease = Path.of("/etc/os-release");
+        if (!Files.isReadable(osRelease)) {
+            return "";
+        }
+        try {
+            StringBuilder result = new StringBuilder();
+            for (String line : Files.readAllLines(osRelease, StandardCharsets.UTF_8)) {
+                if (line.startsWith("ID=") || line.startsWith("ID_LIKE=")) {
+                    result.append(line.substring(line.indexOf('=') + 1)
+                            .replace("\"", "").trim()).append(' ');
+                }
+            }
+            return result.toString().trim();
+        } catch (IOException e) {
+            NeoKitLogger.warning("Could not read /etc/os-release: " + e.getMessage());
+            return "";
+        }
     }
 
     private static String findSiblingChecksum(JsonObject release, String assetName) {
@@ -291,22 +359,6 @@ public final class LauncherStatusService {
         return directories;
     }
 
-    private static Optional<Path> findExecutable(String executable) {
-        String path = System.getenv("PATH");
-        if (path == null || path.isBlank()) {
-            return Optional.empty();
-        }
-        for (String directory : path.split(java.util.regex.Pattern.quote(System.getProperty("path.separator")))) {
-            if (!directory.isBlank()) {
-                Path candidate = Path.of(directory).resolve(executable);
-                if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) {
-                    return Optional.of(candidate);
-                }
-            }
-        }
-        return Optional.empty();
-    }
-
     private static boolean isLinux() {
         return System.getProperty("os.name", "").toLowerCase().contains("linux");
     }
@@ -324,5 +376,5 @@ public final class LauncherStatusService {
             String assetUrl,
             String sha256Url) {}
 
-    private record ReleaseAsset(String name, String downloadUrl, String sha256Url) {}
+    static record ReleaseAsset(String name, String downloadUrl, String sha256Url) {}
 }
