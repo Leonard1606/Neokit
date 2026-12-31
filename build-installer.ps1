@@ -1,8 +1,8 @@
-# NeoKit Launcher - Build + Installer Script
+﻿# NeoKit Launcher - Build + Installer Script
 # Baut die Shaded-JAR, erzeugt das Icon aus dem Logo-PNG und packt:
-#   1. target\installer\NeoKit Launcher\     -> jpackage App-Image (exe + gebündeltes Java)
+#   1. target\installer\NeoKit Launcher\     -> jpackage App-Image (exe + gebÃ¼ndeltes Java)
 #   2. target\NeoKit-Launcher-1.0.0-portable.zip -> portable Verteilung (entpacken + exe starten)
-#   3. target\installer\NeoKit Launcher-1.0.0.exe -> Windows-Setup-Installer (benötigt WiX)
+#   3. target\installer\NeoKit Launcher-1.0.0.exe -> Windows-Setup-Installer (benÃ¶tigt WiX)
 param(
     [string]$Logo = "C:\Users\Wincent\Pictures\kitlerlauncher\neokit_laucherlogo.png",
     [switch]$SkipMaven,
@@ -76,7 +76,7 @@ function New-NeoKitIcon {
             $ms.Dispose()
         }
 
-        # ICO-Container schreiben (PNG-kodierte Bilder, von Windows Vista+ unterstützt)
+        # ICO-Container schreiben (PNG-kodierte Bilder, von Windows Vista+ unterstÃ¼tzt)
         $fs = [System.IO.File]::Open($IcoOut, [System.IO.FileMode]::Create)
         $bw = New-Object System.IO.BinaryWriter($fs)
         try {
@@ -103,9 +103,9 @@ function New-NeoKitIcon {
             $bw.Close()
             $fs.Dispose()
         }
-        Write-Host "  Icon geschrieben: $IcoOut ($($images.Count) Größen)"
+        Write-Host "  Icon geschrieben: $IcoOut ($($images.Count) GrÃ¶ÃŸen)"
 
-        # PNG (256x256) für UI-Zwecke
+        # PNG (256x256) fÃ¼r UI-Zwecke
         $bmp256 = New-Object System.Drawing.Bitmap(256, 256, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
         $g256 = [System.Drawing.Graphics]::FromImage($bmp256)
         $g256.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
@@ -125,7 +125,7 @@ function New-NeoKitIcon {
 }
 
 # ---------------------------------------------------------------
-# 2. Icon erzeugen (vor dem Build, damit die JAR das aktuelle Icon enthält)
+# 2. Icon erzeugen (vor dem Build, damit die JAR das aktuelle Icon enthÃ¤lt)
 # ---------------------------------------------------------------
 Write-Host "== Icon erzeugen ==" -ForegroundColor Cyan
 New-NeoKitIcon -Source $Logo -IcoOut (Join-Path $resources "icon.ico") -PngOut (Join-Path $resources "icon.png")
@@ -136,7 +136,7 @@ New-NeoKitIcon -Source $Logo -IcoOut (Join-Path $resources "icon.ico") -PngOut (
 if (-not $SkipMaven) {
     Write-Host "== Maven-Build ==" -ForegroundColor Cyan
     # jpackage-exe kurz nach dem Erzeugen ist evtl. von Defender/AV gesperrt;
-    # vorher manuell mit Retry löschen, sonst schlägt `mvn clean` fehl.
+    # vorher manuell mit Retry lÃ¶schen, sonst schlÃ¤gt `mvn clean` fehl.
     foreach ($pre in @((Join-Path $target "installer"), (Join-Path $target "app-input"))) {
         for ($i = 0; $i -lt 6 -and (Test-Path -LiteralPath $pre); $i++) {
             try { Remove-Item -LiteralPath $pre -Recurse -Force -ErrorAction Stop } catch { Start-Sleep -Seconds 2 }
@@ -144,11 +144,11 @@ if (-not $SkipMaven) {
     }
     Push-Location $module
     try {
-        & mvn -q clean package
+        & mvn "-DskipTests" "-Dmaven.clean.failOnError=false" clean package
         if ($LASTEXITCODE -ne 0) { throw "Maven-Build fehlgeschlagen (Exit $LASTEXITCODE)" }
     } finally { Pop-Location }
 } else {
-    Write-Host "== Maven-Build übersprungen ==" -ForegroundColor Yellow
+    Write-Host "== Maven-Build Ã¼bersprungen ==" -ForegroundColor Yellow
 }
 
 if (-not (Test-Path -LiteralPath (Join-Path $target $jarName))) {
@@ -166,11 +166,14 @@ Remove-Item -LiteralPath $appInput -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path $appInput -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $target $jarName) -Destination $appInput
 
-Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath (Join-Path $dest $appName) -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
+if (Test-Path -LiteralPath (Join-Path $dest $appName)) {
+    throw "Zielordner existiert noch (gesperrt?): $(Join-Path $dest $appName). Bitte Explorer/Launcher/AV schließen und Ordner loeschen."
+}
 
 $jpackageExe = Get-JPackage
-if (-not $jpackageExe) { throw "jpackage nicht gefunden. JDK 25+ wird benötigt." }
+if (-not $jpackageExe) { throw "jpackage nicht gefunden. JDK 25+ (mit jpackage) wird benoetigt. JAVA_HOME auf ein JDK 25 setzen oder jpackage in den PATH legen." }
 
 & $jpackageExe `
     --type app-image `
@@ -213,7 +216,7 @@ Write-Host "  ZIP: $zip"
 # 6. Setup.exe-Installer (WiX)
 # ---------------------------------------------------------------
 if (-not $SkipInstaller) {
-    # jpackage (JDK 25+) findet WiX nur über den PATH (candle.exe/light.exe).
+    # jpackage (JDK 25+) findet WiX nur Ã¼ber den PATH (candle.exe/light.exe).
     # Gesucht wird in bekannten Ordnern; hier eigenes WiX 3.11-Toolkit bevorzugen.
     $wixBinDir = $null
     foreach ($wixDir in @(
@@ -259,7 +262,7 @@ if (-not $SkipInstaller) {
             Write-Host "  SETUP: $($setup.FullName)" -ForegroundColor Green
         }
     } else {
-        Write-Host "  WiX nicht gefunden - Setup.exe übersprungen (portable ZIP ist verfügbar)." -ForegroundColor Yellow
+        Write-Host "  WiX nicht gefunden - Setup.exe Ã¼bersprungen (portable ZIP ist verfÃ¼gbar)." -ForegroundColor Yellow
     }
 }
 

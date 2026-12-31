@@ -60,6 +60,15 @@ public class ModsPanel extends JPanel {
     private static final String[] LOADERS = {"All", "Fabric", "Forge", "Quilt", "NeoForge"};
     private static final int PAGE_SIZE = 20;
 
+    private static String escapeHtml(String text) {
+        if (text == null) return "";
+        return text.replace("&", "&amp;")
+                   .replace("<", "&lt;")
+                   .replace(">", "&gt;")
+                   .replace("\"", "&quot;")
+                   .replace("'", "&#39;");
+    }
+
     private JPanel sidebar;
     private JPanel modListPanel;
     private JPanel detailPanel;
@@ -188,9 +197,9 @@ public class ModsPanel extends JPanel {
         side.setBorder(UIScale.border(16, 8, 16, 8));
 
         JLabel sideTitle = new JLabel("Categories");
-        UIFactory.style(sideTitle, fontName, Font.BOLD, 11);
-        sideTitle.setForeground(theme.textSecondary);
-        sideTitle.setBorder(UIScale.border(0, 10, 8, 0));
+        UIFactory.style(sideTitle, fontName, Font.BOLD, 12);
+        sideTitle.setForeground(theme.accentColor);
+        sideTitle.setBorder(UIScale.border(0, 12, 12, 12));
         side.add(sideTitle, BorderLayout.NORTH);
 
         JPanel btnPanel = new JPanel();
@@ -205,20 +214,30 @@ public class ModsPanel extends JPanel {
             btn.setFocusPainted(false);
             btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             btn.setAlignmentX(Component.LEFT_ALIGNMENT);
-            btn.setMaximumSize(UIScale.dimMax(32));
+            btn.setMaximumSize(UIScale.dimMax(36));
+            btn.setOpaque(true);
+            btn.setContentAreaFilled(true);
             btn.setBackground(theme.panelBackground);
             btn.setForeground(theme.textSecondary);
-            btn.setBorder(UIScale.border(6, 10, 6, 10));
             btn.setHorizontalAlignment(SwingConstants.LEFT);
+            btn.setBorder(BorderFactory.createCompoundBorder(
+                    new UIFactory.RoundedBorder(theme.borderColor, 1, 10),
+                    UIScale.border(8, 12, 8, 12)));
             if (cat.displayName.equals("All")) btn.setSelected(true);
 
             btn.addActionListener(e -> {
                 for (JToggleButton b : categoryButtons) {
                     b.setBackground(theme.panelBackground);
                     b.setForeground(theme.textSecondary);
+                    b.setBorder(BorderFactory.createCompoundBorder(
+                            new UIFactory.RoundedBorder(theme.borderColor, 1, 10),
+                            UIScale.border(8, 12, 8, 12)));
                 }
                 btn.setBackground(theme.accentColor);
                 btn.setForeground(Color.WHITE);
+                btn.setBorder(BorderFactory.createCompoundBorder(
+                        new UIFactory.RoundedBorder(theme.accentColor, 1, 10),
+                        UIScale.border(8, 12, 8, 12)));
                 currentCategory = cat.tag;
                 currentOffset = 0;
                 allHits.clear();
@@ -232,10 +251,11 @@ public class ModsPanel extends JPanel {
             group.add(btn);
             categoryButtons.add(btn);
             btnPanel.add(btn);
+            btnPanel.add(Box.createVerticalStrut(UIScale.px(4)));
         }
 
         JScrollPane sideScroll = new JScrollPane(btnPanel);
-        sideScroll.setBorder(null);
+        UIFactory.styleScrollPane(sideScroll, theme);
         sideScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         sideScroll.getVerticalScrollBar().setUnitIncrement(8);
         sideScroll.getViewport().setBackground(theme.panelBackground);
@@ -245,6 +265,9 @@ public class ModsPanel extends JPanel {
             JToggleButton allBtn = categoryButtons.get(0);
             allBtn.setBackground(theme.accentColor);
             allBtn.setForeground(Color.WHITE);
+            allBtn.setBorder(BorderFactory.createCompoundBorder(
+                    new UIFactory.RoundedBorder(theme.accentColor, 1, 10),
+                    UIScale.border(8, 12, 8, 12)));
         }
 
         return side;
@@ -259,34 +282,44 @@ public class ModsPanel extends JPanel {
         titleRow.setOpaque(false);
 
         JLabel title = new JLabel("Mod Installer");
-        UIFactory.style(title, fontName, Font.BOLD, 20);
+        UIFactory.style(title, fontName, Font.BOLD, 24);
         title.setForeground(theme.titleColor);
         titleRow.add(title, BorderLayout.WEST);
 
-        JPanel headerButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel headerButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         headerButtons.setOpaque(false);
         installLocalBtn = UIFactory.createSecondaryButton("Install Local Mod", theme, fontName);
+        installLocalBtn.setBorder(UIScale.border(8, 16, 8, 16));
         installLocalBtn.addActionListener(e -> installLocalMod());
         headerButtons.add(installLocalBtn);
         installToVersionBtn = UIFactory.createSecondaryButton("Install to Version", theme, fontName);
+        installToVersionBtn.setBorder(UIScale.border(8, 16, 8, 16));
         installToVersionBtn.addActionListener(e -> showVersionPickerDialog());
         headerButtons.add(installToVersionBtn);
         titleRow.add(headerButtons, BorderLayout.EAST);
 
         header.add(titleRow, BorderLayout.NORTH);
 
-        JPanel filterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 12));
+        JPanel filterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 16));
         filterBar.setOpaque(false);
+        filterBar.setBorder(UIScale.border(12, 0, 16, 0));
 
-        searchField = new JTextField(14);
+        JPanel searchWrapper = new JPanel(new BorderLayout(0, 0));
+        searchWrapper.setOpaque(false);
+        
+        searchField = new JTextField(20);
         UIFactory.style(searchField, fontName, Font.PLAIN, 13);
-        searchField.setBackground(theme.comboBoxBackground);
+        searchField.setBackground(theme.cardBackground);
         searchField.setForeground(theme.textPrimary);
         searchField.setCaretColor(theme.textPrimary);
         searchField.setBorder(BorderFactory.createCompoundBorder(
-                new UIFactory.RoundedBorder(theme.borderColor, 1, 6),
-                UIScale.border(7, 12, 7, 12)));
-        searchField.putClientProperty("JTextField.placeholderText", "Search mods...");
+                new UIFactory.RoundedBorder(theme.borderColor, 1, 10),
+                UIScale.border(10, 16, 10, 16)));
+        searchField.putClientProperty("JTextField.placeholderText", "Mods suchen...");
+        searchField.setToolTipText("Mods suchen");
+        searchWrapper.add(searchField, BorderLayout.CENTER);
+        
+        filterBar.add(searchWrapper);
         searchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             private void trigger() {
                 if (debounceTimer != null) debounceTimer.stop();
@@ -314,12 +347,9 @@ public class ModsPanel extends JPanel {
                 }
             }
         });
-        filterBar.add(searchField);
-
         versionFilter = new JComboBox<>(new String[]{"All Versions"});
-        UIFactory.style(versionFilter, fontName, Font.PLAIN, 12);
-        versionFilter.setBackground(theme.comboBoxBackground);
-        versionFilter.setForeground(theme.textPrimary);
+        filterBar.add(versionFilter);
+        UIFactory.styleComboBox(versionFilter, theme, fontName);
         versionFilter.addActionListener(e -> {
             String selected = (String) versionFilter.getSelectedItem();
             currentVersion = "All Versions".equals(selected) ? "" : selected;
@@ -327,12 +357,9 @@ public class ModsPanel extends JPanel {
             allHits.clear();
             searchMods();
         });
-        filterBar.add(versionFilter);
 
         loaderFilter = new JComboBox<>(LOADERS);
-        UIFactory.style(loaderFilter, fontName, Font.PLAIN, 12);
-        loaderFilter.setBackground(theme.comboBoxBackground);
-        loaderFilter.setForeground(theme.textPrimary);
+        UIFactory.styleComboBox(loaderFilter, theme, fontName);
         loaderFilter.addActionListener(e -> {
             String selected = (String) loaderFilter.getSelectedItem();
             currentLoader = "All".equals(selected) ? "" : selected.toLowerCase(Locale.ROOT);
@@ -343,9 +370,7 @@ public class ModsPanel extends JPanel {
         filterBar.add(loaderFilter);
 
         sortFilter = new JComboBox<>(new String[]{"Relevance", "Downloads", "Newest", "Updated"});
-        UIFactory.style(sortFilter, fontName, Font.PLAIN, 12);
-        sortFilter.setBackground(theme.comboBoxBackground);
-        sortFilter.setForeground(theme.textPrimary);
+        UIFactory.styleComboBox(sortFilter, theme, fontName);
         sortFilter.addActionListener(e -> {
             String selected = (String) sortFilter.getSelectedItem();
             currentSort = selected != null ? selected.toLowerCase() : "relevance";
@@ -368,7 +393,7 @@ public class ModsPanel extends JPanel {
         modListPanel.setOpaque(false);
 
         modScrollPane = new JScrollPane(modListPanel);
-        modScrollPane.setBorder(null);
+        UIFactory.styleScrollPane(modScrollPane, theme);
         modScrollPane.getVerticalScrollBar().setUnitIncrement(16);
         modScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         modScrollPane.getViewport().setBackground(theme.background);
@@ -487,21 +512,22 @@ public class ModsPanel extends JPanel {
     }
 
     private JPanel createModRow(ModrinthSearchResult.Hit hit) {
-        JPanel row = new JPanel(new BorderLayout(10, 0));
+        JPanel row = new JPanel(new BorderLayout(12, 0));
         row.setBackground(theme.cardBackground);
         row.setBorder(BorderFactory.createCompoundBorder(
-                new UIFactory.RoundedBorder(theme.borderColor, 1, 8),
-                UIScale.border(8, 10, 8, 10)));
-        row.setMaximumSize(UIScale.dimMax(56));
+                new UIFactory.RoundedBorder(theme.borderColor, 1, 12),
+                UIScale.border(12, 14, 12, 14)));
+        row.setMaximumSize(UIScale.dimMax(88));
         row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         JLabel iconLabel = new JLabel();
-        iconLabel.setPreferredSize(UIScale.dim(36, 36));
+        iconLabel.setPreferredSize(UIScale.dim(40, 40));
         iconLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        iconLabel.setBorder(UIScale.border(0, 0, 0, 12));
         if (hit.getIconUrl() != null && !hit.getIconUrl().isEmpty()) {
             loadModIcon(hit.getIconUrl(), iconLabel);
         } else {
-            iconLabel.setIcon(IconGenerator.getIcon(IconGenerator.Icon.MODS, UIScale.px(28), theme.subtleText));
+            iconLabel.setIcon(IconGenerator.getIcon(IconGenerator.Icon.MODS, UIScale.px(30), theme.subtleText));
         }
         row.add(iconLabel, BorderLayout.WEST);
 
@@ -510,57 +536,62 @@ public class ModsPanel extends JPanel {
         info.setOpaque(false);
 
         JLabel nameLabel = new JLabel(hit.getTitle());
-        UIFactory.style(nameLabel, fontName, Font.BOLD, 12);
-        nameLabel.setForeground(theme.textPrimary);
-        nameLabel.putClientProperty("normalFg", theme.textPrimary);
-        nameLabel.putClientProperty("hoverFg", theme.textHover);
+        UIFactory.style(nameLabel, fontName, Font.BOLD, 13);
+        nameLabel.setForeground(theme.foreground);
+        nameLabel.putClientProperty("normalFg", theme.foreground);
+        nameLabel.putClientProperty("hoverFg", theme.accentColor);
         info.add(nameLabel);
 
-        String detail = truncate(hit.getDescription(), 80);
+        String detail = truncate(hit.getDescription(), 140);
+        final JLabel descLabel;
         if (!detail.isEmpty()) {
-            JLabel descLabel = new JLabel(detail);
-            UIFactory.style(descLabel, fontName, Font.PLAIN, 10);
+            descLabel = new JLabel("<html><div style='width:420px;'>" + escapeHtml(detail) + "</div></html>");
+            UIFactory.style(descLabel, fontName, Font.PLAIN, 11);
             descLabel.setForeground(theme.textSecondary);
-            descLabel.putClientProperty("normalFg", theme.textSecondary);
-            descLabel.putClientProperty("hoverFg", theme.textHover);
-            info.add(Box.createVerticalStrut(UIScale.px(1)));
+            descLabel.setVerticalAlignment(SwingConstants.TOP);
+            info.add(Box.createVerticalStrut(UIScale.px(4)));
             info.add(descLabel);
+        } else {
+            descLabel = null;
         }
 
         row.add(info, BorderLayout.CENTER);
 
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         right.setOpaque(false);
+        right.setBorder(UIScale.border(0, 12, 0, 0));
 
         boolean installed = isModInstalled(hit);
         if (installed) {
             JLabel badge = new JLabel("Installed");
-            UIFactory.style(badge, fontName, Font.BOLD, 8);
+            UIFactory.style(badge, fontName, Font.BOLD, 9);
             badge.setForeground(theme.successColor);
-            badge.setBorder(BorderFactory.createCompoundBorder(
-                    new UIFactory.RoundedBorder(theme.successColor, 1, 3),
-                    UIScale.border(1, 5, 1, 5)));
+            badge.setBackground(new Color(theme.successColor.getRed(), theme.successColor.getGreen(), theme.successColor.getBlue(), 20));
+            badge.setOpaque(true);
+            badge.setBorder(new UIFactory.RoundedBorder(theme.successColor, 1, 6));
+            badge.setBorder(UIScale.border(3, 8, 3, 8));
             right.add(badge);
         }
 
         String downloads = formatDownloads(hit.getDownloads());
         JLabel dlLabel = new JLabel(downloads + " dl");
-        UIFactory.style(dlLabel, fontName, Font.PLAIN, 9);
-        dlLabel.setForeground(theme.textDisabled);
+        UIFactory.style(dlLabel, fontName, Font.PLAIN, 10);
+        dlLabel.setForeground(theme.subtleText);
         right.add(dlLabel);
 
         row.add(right, BorderLayout.EAST);
 
+        final JLabel fNameLabel = nameLabel;
         row.addMouseListener(new MouseAdapter() {
             @Override public void mouseEntered(MouseEvent e) {
-                UIFactory.fadeBackground(row, theme.cardBackground, theme.listHoverBackground);
-                UIFactory.fadeForeground(nameLabel, theme.textPrimary, theme.textHover);
-                if (descLabel != null) UIFactory.fadeForeground(descLabel, theme.textSecondary, theme.textHover);
+                UIFactory.fadeBackground(row, theme.cardBackground, theme.panelBackgroundAlt);
+                UIFactory.fadeForeground(fNameLabel, theme.foreground, theme.accentColor);
+                if (descLabel != null) UIFactory.fadeForeground(descLabel, theme.textSecondary, theme.textPrimary);
             }
             @Override public void mouseExited(MouseEvent e) {
-                UIFactory.fadeBackground(row, theme.listHoverBackground, theme.cardBackground);
-                UIFactory.fadeForeground(nameLabel, theme.textHover, theme.textPrimary);
-                if (descLabel != null) UIFactory.fadeForeground(descLabel, theme.textHover, theme.textSecondary);
+                UIFactory.fadeBackground(row, theme.panelBackgroundAlt, theme.cardBackground);
+                UIFactory.fadeForeground(fNameLabel, theme.accentColor, theme.foreground);
+                if (descLabel != null) UIFactory.fadeForeground(descLabel, theme.textPrimary, theme.textSecondary);
             }
             @Override public void mouseClicked(MouseEvent e) {
                 selectMod(hit);
@@ -569,8 +600,6 @@ public class ModsPanel extends JPanel {
 
         return row;
     }
-
-    private JLabel descLabel;
 
     private void selectMod(ModrinthSearchResult.Hit hit) {
         selectedMod = hit;

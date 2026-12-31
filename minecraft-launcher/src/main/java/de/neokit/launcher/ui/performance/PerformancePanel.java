@@ -66,8 +66,7 @@ public class PerformancePanel extends JPanel {
         view.add(createSystemGroup());
 
         JScrollPane scrollPane = new JScrollPane(view);
-        scrollPane.setBorder(null);
-        scrollPane.getViewport().setBackground(theme.background);
+        UIFactory.styleScrollPane(scrollPane, theme);
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         add(scrollPane, BorderLayout.CENTER);
     }
@@ -211,7 +210,7 @@ public class PerformancePanel extends JPanel {
     }
 
     private TileGroup createSystemGroup() {
-        TileGroup group = new TileGroup(tt, IconGenerator.Icon.SETTINGS_INFO, "System Information", 600);
+        TileGroup group = new TileGroup(tt, IconGenerator.Icon.SYSTEM_INFO, "System Information", 600);
 
         osRow = new InfoRow(tt, "Operating System", "Detecting...");
         cpuRow = new InfoRow(tt, "Processor", "Detecting...");

@@ -1,6 +1,7 @@
 package de.neokit.launcher.ui;
 
 import de.neokit.launcher.config.ConfigManager;
+import de.neokit.launcher.ui.DesignSystem;
 import de.neokit.launcher.launcher_core.GpuDetector;
 import de.neokit.launcher.launcher_core.JavaDetector;
 import de.neokit.launcher.loader.InstalledLoader;
@@ -52,12 +53,13 @@ public class SettingsDialog extends JDialog {
     private JPanel contentContainer;
     private JComboBox<String> activeLoaderBox;
     private final IconGenerator.Icon[] tabIcons = {
-        IconGenerator.Icon.SETTINGS_GENERAL, IconGenerator.Icon.SETTINGS_AUTH, IconGenerator.Icon.PERFORMANCE, IconGenerator.Icon.SETTINGS_INFO, IconGenerator.Icon.SETTINGS_GENERAL
+        IconGenerator.Icon.SETTINGS_GENERAL, IconGenerator.Icon.SETTINGS_AUTH, IconGenerator.Icon.PERFORMANCE, IconGenerator.Icon.INFO, IconGenerator.Icon.SETTINGS_GENERAL
     };
 
     public SettingsDialog(JFrame parent) {
         super(parent, "Settings", true);
         this.parentFrame = parent;
+        setUndecorated(true);
         setSize(UIScale.dim(860, 580));
         setLocationRelativeTo(parent);
         setMinimumSize(UIScale.dim(720, 480));
@@ -72,11 +74,19 @@ public class SettingsDialog extends JDialog {
         Font boldFont = UIFactory.font(fontName, Font.BOLD, 13);
         Font titleFont = UIFactory.font(fontName, Font.BOLD, 20);
         Font sidebarFont = UIFactory.font(fontName, Font.PLAIN, 13);
-        Font smallFont = UIFactory.font(fontName, Font.PLAIN, 11);
+        Font smallFont = UIFactory.font(fontName, Font.PLAIN, 12);
+
+        JPanel rootPanel = new JPanel(new BorderLayout());
+        rootPanel.setBackground(theme.background);
+        rootPanel.setBorder(BorderFactory.createLineBorder(theme.borderColor, 1));
+        setContentPane(rootPanel);
+
+        DialogTitleBar titleBar = new DialogTitleBar(this, "Settings", theme, fontName);
+        rootPanel.add(titleBar, BorderLayout.NORTH);
 
         JPanel mainPanel = new JPanel(new BorderLayout());
         mainPanel.setBackground(theme.background);
-        setContentPane(mainPanel);
+        rootPanel.add(mainPanel, BorderLayout.CENTER);
 
         JPanel sidebar = new JPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
@@ -87,7 +97,7 @@ public class SettingsDialog extends JDialog {
         JLabel sidebarTitle = new JLabel("Settings");
         sidebarTitle.setFont(titleFont);
         sidebarTitle.setForeground(theme.titleColor);
-        sidebarTitle.setBorder(UIScale.border(5, 10, 18, 10));
+        sidebarTitle.setBorder(UIScale.border(12, 16, 20, 16));
         sidebarTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
         sidebarTitle.setHorizontalAlignment(SwingConstants.LEFT);
         sidebar.add(sidebarTitle);
@@ -100,23 +110,43 @@ public class SettingsDialog extends JDialog {
 
         for (int i = 0; i < tabs.length; i++) {
             final int idx = i;
-            JPanel tabBtn = new JPanel(new BorderLayout());
+            JPanel tabBtn = new JPanel(new BorderLayout()) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    
+                    if (idx == activeTabIndex) {
+                        g2.setPaint(new GradientPaint(0, 0, theme.accentGradientStart, getWidth(), 0, theme.accentGradientEnd));
+                    } else {
+                        g2.setColor(getBackground());
+                    }
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), UIScale.px(10), UIScale.px(10));
+                    g2.dispose();
+                }
+            };
             tabBtn.setBackground(i == 0 ? theme.sidebarActive : theme.sidebarBackground);
             tabBtn.setMaximumSize(UIScale.dim(UIScale.px(SIDEBAR_WIDTH), 48));
             tabBtn.setPreferredSize(UIScale.dim(UIScale.px(SIDEBAR_WIDTH), 48));
             tabBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
             tabBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            tabBtn.setBorder(UIScale.border(0, 18, 0, 18));
+            tabBtn.setBorder(UIScale.border(0, 16, 0, 16));
+
+            JPanel itemContent = new JPanel(new BorderLayout(UIScale.px(12), 0));
+            itemContent.setOpaque(false);
 
             JLabel iconLabel = new JLabel();
-            iconLabel.setIcon(IconGenerator.getIcon(tabIcons[i], UIScale.px(16), i == 0 ? theme.titleColor : theme.subtleText));
+            iconLabel.setIcon(IconGenerator.getIcon(tabIcons[i], UIScale.px(18), i == 0 ? Color.WHITE : theme.subtleText));
+            iconLabel.setVerticalAlignment(SwingConstants.CENTER);
 
             JLabel textLabel = new JLabel(tabs[i]);
             textLabel.setFont(i == 0 ? boldFont : sidebarFont);
-            textLabel.setForeground(i == 0 ? theme.titleColor : theme.foreground);
+            textLabel.setForeground(i == 0 ? Color.WHITE : theme.foreground);
+            textLabel.setVerticalAlignment(SwingConstants.CENTER);
 
-            tabBtn.add(iconLabel, BorderLayout.WEST);
-            tabBtn.add(textLabel, BorderLayout.CENTER);
+            itemContent.add(iconLabel, BorderLayout.WEST);
+            itemContent.add(textLabel, BorderLayout.CENTER);
+            tabBtn.add(itemContent, BorderLayout.CENTER);
 
             tabButtons[i] = tabBtn;
             tabIconLabels[i] = iconLabel;
@@ -128,8 +158,8 @@ public class SettingsDialog extends JDialog {
                     hoverCount[0]++;
                     if (idx != activeTabIndex) {
                         tabBtn.setBackground(theme.sidebarHover);
-                        iconLabel.setIcon(IconGenerator.getIcon(tabIcons[idx], UIScale.px(16), theme.foreground));
-                        textLabel.setForeground(theme.titleColor);
+                        iconLabel.setIcon(IconGenerator.getIcon(tabIcons[idx], UIScale.px(18), theme.foreground));
+                        textLabel.setForeground(theme.foreground);
                     }
                 }
                 @Override public void mouseExited(MouseEvent e) {
@@ -137,8 +167,8 @@ public class SettingsDialog extends JDialog {
                     if (hoverCount[0] == 0) {
                         boolean active = idx == activeTabIndex;
                         tabBtn.setBackground(active ? theme.sidebarActive : theme.sidebarBackground);
-                        iconLabel.setIcon(IconGenerator.getIcon(tabIcons[idx], UIScale.px(16), active ? theme.titleColor : theme.subtleText));
-                        textLabel.setForeground(active ? theme.titleColor : theme.foreground);
+                        iconLabel.setIcon(IconGenerator.getIcon(tabIcons[idx], UIScale.px(18), active ? Color.WHITE : theme.subtleText));
+                        textLabel.setForeground(active ? Color.WHITE : theme.foreground);
                     }
                 }
                 @Override public void mouseClicked(MouseEvent e) {
@@ -146,6 +176,7 @@ public class SettingsDialog extends JDialog {
                 }
             };
             tabBtn.addMouseListener(tabHover);
+            itemContent.addMouseListener(tabHover);
             iconLabel.addMouseListener(tabHover);
             textLabel.addMouseListener(tabHover);
 
@@ -159,21 +190,14 @@ public class SettingsDialog extends JDialog {
         btnPanel.setBackground(theme.sidebarBackground);
         btnPanel.setBorder(UIScale.border(0, 12, 14, 12));
 
-        JButton cancelBtn = new JButton("Cancel");
-        cancelBtn.setFont(uiFont);
-        cancelBtn.setForeground(theme.foreground);
-        cancelBtn.setBackground(theme.sidebarBackground);
-        cancelBtn.setFocusPainted(false);
+        JButton cancelBtn = UIFactory.createSecondaryButton("Cancel", theme, fontName);
         cancelBtn.setBorder(UIScale.border(8, 16, 8, 16));
         cancelBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        cancelBtn.setFocusPainted(false);
         cancelBtn.addActionListener(e -> dispose());
-        cancelBtn.addMouseListener(new MouseAdapter() {
-            @Override public void mouseEntered(MouseEvent e) { cancelBtn.setBackground(theme.buttonHover); }
-            @Override public void mouseExited(MouseEvent e) { cancelBtn.setBackground(theme.sidebarBackground); }
-        });
 
         JButton saveBtn = UIFactory.createAccentButton("Save", theme, fontName);
-        saveBtn.setBorder(UIScale.border(8, 24, 8, 24));
+        saveBtn.setBorder(UIScale.border(10, 20, 10, 20));
         saveBtn.addActionListener(e -> onSave());
 
         btnPanel.add(cancelBtn);
@@ -193,7 +217,7 @@ public class SettingsDialog extends JDialog {
 
         for (JPanel panel : tabPanels) {
             JScrollPane sp = new JScrollPane(panel);
-            sp.setBorder(null);
+            UIFactory.styleScrollPane(sp, theme);
             sp.getVerticalScrollBar().setUnitIncrement(16);
             sp.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
             contentContainer.add(sp, panel.getName());
@@ -214,8 +238,8 @@ public class SettingsDialog extends JDialog {
         for (int i = 0; i < tabButtons.length; i++) {
             boolean active = (i == index);
             tabButtons[i].setBackground(active ? theme.sidebarActive : theme.sidebarBackground);
-            tabIconLabels[i].setIcon(IconGenerator.getIcon(tabIcons[i], UIScale.px(16), active ? theme.titleColor : theme.subtleText));
-            tabTextLabels[i].setForeground(active ? theme.titleColor : theme.foreground);
+            tabIconLabels[i].setIcon(IconGenerator.getIcon(tabIcons[i], UIScale.px(18), active ? Color.WHITE : theme.subtleText));
+            tabTextLabels[i].setForeground(active ? Color.WHITE : theme.foreground);
             tabTextLabels[i].setFont(tabTextLabels[i].getFont().deriveFont(active ? Font.BOLD : Font.PLAIN));
         }
     }
@@ -245,7 +269,9 @@ public class SettingsDialog extends JDialog {
             ));
 
             JButton detectBtn = UIFactory.createSmallButton("Auto-detect", theme, fontName, e -> onDetectJava());
+            detectBtn.setFocusPainted(false);
             JButton browseBtn = UIFactory.createSmallButton("Browse...", theme, fontName, e -> onBrowseJava());
+            browseBtn.setFocusPainted(false);
 
             JPanel fieldPanel = new JPanel(new BorderLayout(8, 0));
             fieldPanel.setOpaque(false);
@@ -260,13 +286,7 @@ public class SettingsDialog extends JDialog {
 
         panel.add(createFieldRow("Theme", "Application color theme", theme, fontName, uiFont, boldFont, smallFont, () -> {
             themeComboBox = new JComboBox<>(ThemeManager.getThemeNames());
-            themeComboBox.setFont(uiFont);
-            themeComboBox.setBackground(theme.comboBoxBackground);
-            themeComboBox.setForeground(theme.comboBoxForeground);
-            themeComboBox.setBorder(BorderFactory.createCompoundBorder(
-                new UIFactory.RoundedBorder(theme.borderColor, 1, 6),
-                BorderFactory.createEmptyBorder(8, 12, 8, 12)
-            ));
+            UIFactory.styleComboBox(themeComboBox, theme, fontName);
             themeComboBox.addActionListener(e -> {
                 String selected = (String) themeComboBox.getSelectedItem();
                 if (selected != null) {
@@ -287,6 +307,7 @@ public class SettingsDialog extends JDialog {
             ));
 
             JButton browseBtn = UIFactory.createSmallButton("Browse...", theme, fontName, e -> onBrowseDir());
+            browseBtn.setFocusPainted(false);
 
             JPanel fieldPanel = new JPanel(new BorderLayout(8, 0));
             fieldPanel.setOpaque(false);
@@ -325,13 +346,7 @@ public class SettingsDialog extends JDialog {
 
         panel.add(createFieldRow("Auth Mode", "Authentication method for Minecraft", theme, fontName, uiFont, boldFont, smallFont, () -> {
             authModeComboBox = new JComboBox<>(new String[]{"offline", "demo", "online"});
-            authModeComboBox.setFont(uiFont);
-            authModeComboBox.setBackground(theme.comboBoxBackground);
-            authModeComboBox.setForeground(theme.comboBoxForeground);
-            authModeComboBox.setBorder(BorderFactory.createCompoundBorder(
-                new UIFactory.RoundedBorder(theme.borderColor, 1, 6),
-                BorderFactory.createEmptyBorder(8, 12, 8, 12)
-            ));
+            UIFactory.styleComboBox(authModeComboBox, theme, fontName);
             authModeComboBox.addActionListener(e -> updateAuthStatus());
             return authModeComboBox;
         }));
@@ -619,43 +634,61 @@ public class SettingsDialog extends JDialog {
         panel.setName("Loaders");
 
         JLabel sectionTitle = new JLabel("Mod Loaders");
-        UIFactory.style(sectionTitle, fontName, Font.BOLD, 20);
+        UIFactory.style(sectionTitle, fontName, Font.BOLD, 22);
         sectionTitle.setForeground(theme.titleColor);
         sectionTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(sectionTitle);
         panel.add(Box.createVerticalStrut(UIScale.px(6)));
 
-        JLabel desc = new JLabel("<html><body style='width: 460px;'>" +
+        JLabel desc = new JLabel("<html><body style='width: 500px;'>" +
                 "Loaders let you run mods (Fabric, Quilt, Forge).<br>" +
                 "Select an active loader \u2013 the launcher installs it automatically on launch if missing.<br>" +
                 "Installed loaders are stored offline in ./loaders/ and work without internet." +
                 "</body></html>");
-        desc.setFont(smallFont);
+        UIFactory.style(desc, fontName, Font.PLAIN, 13);
         desc.setForeground(theme.subtleText);
         desc.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(desc);
+        panel.add(Box.createVerticalStrut(UIScale.px(28)));
+
+        // Active Loader Card
+        JPanel activeLoaderCard = UIFactory.createCard(theme, false);
+        activeLoaderCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+        activeLoaderCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        activeLoaderCard.setLayout(new BoxLayout(activeLoaderCard, BoxLayout.Y_AXIS));
+        activeLoaderCard.setBorder(BorderFactory.createCompoundBorder(
+                activeLoaderCard.getBorder(),
+                UIScale.border(16, 20, 16, 20)));
+
+        JLabel activeLoaderTitle = new JLabel("Active Loader");
+        UIFactory.style(activeLoaderTitle, fontName, Font.BOLD, 15);
+        activeLoaderTitle.setForeground(theme.foreground);
+        activeLoaderTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        activeLoaderCard.add(activeLoaderTitle);
+        activeLoaderCard.add(Box.createVerticalStrut(UIScale.px(6)));
+
+        JLabel activeLoaderDesc = new JLabel("Used when launching any Minecraft version (None = vanilla)");
+        UIFactory.style(activeLoaderDesc, fontName, Font.PLAIN, 12);
+        activeLoaderDesc.setForeground(theme.subtleText);
+        activeLoaderDesc.setAlignmentX(Component.LEFT_ALIGNMENT);
+        activeLoaderCard.add(activeLoaderDesc);
+        activeLoaderCard.add(Box.createVerticalStrut(UIScale.px(14)));
+
+        activeLoaderBox = UIFactory.createComboBox(theme, fontName, new String[]{"none", "fabric", "quilt", "forge"});
+        activeLoaderBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        activeLoaderBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, activeLoaderBox.getPreferredSize().height));
+        activeLoaderCard.add(activeLoaderBox);
+
+        panel.add(activeLoaderCard);
         panel.add(Box.createVerticalStrut(UIScale.px(24)));
 
-        panel.add(createFieldRow("Active Loader", "Used when launching any Minecraft version (None = vanilla)", theme, fontName, uiFont, boldFont, smallFont, () -> {
-            activeLoaderBox = new JComboBox<>(new String[]{"none", "fabric", "quilt", "forge"});
-            activeLoaderBox.setFont(uiFont);
-            activeLoaderBox.setBackground(theme.comboBoxBackground);
-            activeLoaderBox.setForeground(theme.comboBoxForeground);
-            activeLoaderBox.setBorder(BorderFactory.createCompoundBorder(
-                new UIFactory.RoundedBorder(theme.borderColor, 1, 6),
-                BorderFactory.createEmptyBorder(8, 12, 8, 12)
-            ));
-            return activeLoaderBox;
-        }));
-
-        panel.add(Box.createVerticalStrut(UIScale.px(10)));
-
+        // Installed Loaders Section
         JLabel installedTitle = new JLabel("Installierte Loader");
-        UIFactory.style(installedTitle, fontName, Font.BOLD, 14);
+        UIFactory.style(installedTitle, fontName, Font.BOLD, 16);
         installedTitle.setForeground(theme.foreground);
         installedTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(installedTitle);
-        panel.add(Box.createVerticalStrut(UIScale.px(10)));
+        panel.add(Box.createVerticalStrut(UIScale.px(12)));
 
         JPanel installedPanel = new JPanel();
         installedPanel.setLayout(new BoxLayout(installedPanel, BoxLayout.Y_AXIS));
@@ -665,34 +698,36 @@ public class SettingsDialog extends JDialog {
         panel.add(installedPanel);
         renderInstalledLoaders(installedPanel, theme, fontName, uiFont, boldFont, smallFont);
 
-        panel.add(Box.createVerticalStrut(UIScale.px(24)));
+        panel.add(Box.createVerticalStrut(UIScale.px(28)));
+
+        // Install Loader Card
+        JPanel installCard = UIFactory.createCard(theme, false);
+        installCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+        installCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        installCard.setLayout(new BoxLayout(installCard, BoxLayout.Y_AXIS));
+        installCard.setBorder(BorderFactory.createCompoundBorder(
+                installCard.getBorder(),
+                UIScale.border(16, 20, 16, 20)));
 
         JLabel installTitle = new JLabel("Loader installieren");
-        UIFactory.style(installTitle, fontName, Font.BOLD, 14);
+        UIFactory.style(installTitle, fontName, Font.BOLD, 15);
         installTitle.setForeground(theme.foreground);
         installTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        panel.add(installTitle);
-        panel.add(Box.createVerticalStrut(UIScale.px(10)));
+        installCard.add(installTitle);
+        installCard.add(Box.createVerticalStrut(UIScale.px(12)));
 
         java.util.List<String> installedVersions = listInstalledVersions();
-        JComboBox<String> mcVersionBox = new JComboBox<>(installedVersions.toArray(new String[0]));
-        mcVersionBox.setFont(uiFont);
-        mcVersionBox.setBackground(theme.comboBoxBackground);
-        mcVersionBox.setForeground(theme.comboBoxForeground);
+        JComboBox<String> mcVersionBox = UIFactory.createComboBox(theme, fontName, installedVersions.toArray(new String[0]));
         mcVersionBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         mcVersionBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, mcVersionBox.getPreferredSize().height));
+        installCard.add(mcVersionBox);
+        installCard.add(Box.createVerticalStrut(UIScale.px(10)));
 
-        JComboBox<String> loaderBox = new JComboBox<>(new String[]{"fabric", "quilt", "forge"});
-        loaderBox.setFont(uiFont);
-        loaderBox.setBackground(theme.comboBoxBackground);
-        loaderBox.setForeground(theme.comboBoxForeground);
+        JComboBox<String> loaderBox = UIFactory.createComboBox(theme, fontName, new String[]{"fabric", "quilt", "forge"});
         loaderBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         loaderBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, loaderBox.getPreferredSize().height));
-
-        panel.add(mcVersionBox);
-        panel.add(Box.createVerticalStrut(UIScale.px(8)));
-        panel.add(loaderBox);
-        panel.add(Box.createVerticalStrut(UIScale.px(12)));
+        installCard.add(loaderBox);
+        installCard.add(Box.createVerticalStrut(UIScale.px(16)));
 
         JButton installBtn = UIFactory.createAccentButton("Loader installieren", theme, fontName);
         installBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -702,8 +737,9 @@ public class SettingsDialog extends JDialog {
             if (mc == null || loader == null) return;
             installLoaderWithProgress(loader, mc, installedPanel, theme, fontName, uiFont, boldFont, smallFont);
         });
-        panel.add(installBtn);
+        installCard.add(installBtn);
 
+        panel.add(installCard);
         panel.add(Box.createVerticalGlue());
         return panel;
     }
@@ -732,15 +768,25 @@ public class SettingsDialog extends JDialog {
         container.removeAll();
         java.util.List<InstalledLoader> loaders = LoaderManager.getInstalledLoaders();
         if (loaders.isEmpty()) {
+            JPanel emptyCard = UIFactory.createCard(theme, false);
+            emptyCard.setLayout(new BoxLayout(emptyCard, BoxLayout.Y_AXIS));
+            emptyCard.setBorder(BorderFactory.createCompoundBorder(
+                    emptyCard.getBorder(),
+                    UIScale.border(16, 20, 16, 20)));
+            emptyCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+            emptyCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, UIScale.px(80)));
+
             JLabel empty = new JLabel("No loaders installed yet.");
-            empty.setFont(smallFont);
+            UIFactory.style(empty, fontName, Font.PLAIN, 14);
             empty.setForeground(theme.subtleText);
-            empty.setAlignmentX(Component.LEFT_ALIGNMENT);
-            container.add(empty);
+            empty.setAlignmentX(Component.CENTER_ALIGNMENT);
+            emptyCard.add(empty);
+
+            container.add(emptyCard);
         } else {
             for (InstalledLoader loader : loaders) {
                 container.add(createInstalledLoaderRow(loader, container, theme, fontName, uiFont, boldFont, smallFont));
-                container.add(Box.createVerticalStrut(UIScale.px(8)));
+                container.add(Box.createVerticalStrut(UIScale.px(12)));
             }
         }
         container.revalidate();
@@ -750,44 +796,49 @@ public class SettingsDialog extends JDialog {
     private JPanel createInstalledLoaderRow(InstalledLoader loader, JPanel container, ThemeManager.Theme theme,
                                             String fontName, Font uiFont, Font boldFont, Font smallFont) {
         boolean valid = LoaderManager.isValid(loader);
-        JPanel row = new JPanel(new BorderLayout(10, 0));
+        JPanel row = new JPanel(new BorderLayout(16, 0));
         row.setOpaque(true);
         row.setBackground(theme.cardBackground);
         row.setBorder(BorderFactory.createCompoundBorder(
-                new UIFactory.RoundedBorder(theme.borderColor, 1, 6),
-                UIScale.border(8, 12, 8, 12)));
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, UIScale.px(64)));
+                new UIFactory.RoundedBorder(theme.borderColor, 1, DesignSystem.Radii.CARD_RADIUS),
+                UIScale.border(14, 16, 14, 16)));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, UIScale.px(88)));
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JPanel info = new JPanel();
         info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
         info.setOpaque(false);
 
-        JLabel nameLabel = new JLabel(loader.getLoaderName() + " " + loader.getVersion() + " \u2014 Minecraft " + loader.getMcVersion());
-        nameLabel.setFont(boldFont);
+        JLabel nameLabel = new JLabel(loader.getLoaderName() + " " + loader.getVersion() + " - Minecraft " + loader.getMcVersion());
+        UIFactory.style(nameLabel, fontName, Font.BOLD, 14);
         nameLabel.setForeground(theme.foreground);
         info.add(nameLabel);
+        info.add(Box.createVerticalStrut(UIScale.px(8)));
 
-        String status = valid ? "OK \u00b7 offline-ready" : "Besch\u00e4digt \u2013 Neu installieren erforderlich";
+        String status = valid ? "OK - offline-ready" : "Beschädigt - Neu installieren erforderlich";
         JLabel statusLabel = new JLabel(status);
-        statusLabel.setFont(smallFont);
+        UIFactory.style(statusLabel, fontName, Font.PLAIN, 12);
         statusLabel.setForeground(valid ? theme.successColor : theme.warningColor);
         info.add(statusLabel);
 
         row.add(info, BorderLayout.CENTER);
 
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
-
-        JButton reinstallBtn = UIFactory.createSmallButton("Neu installieren", theme, fontName, e ->
-            installLoaderWithProgress(loader.getLoaderName(), loader.getMcVersion(), container, theme, fontName, uiFont, boldFont, smallFont));
-        actions.add(reinstallBtn);
 
         JButton removeBtn = UIFactory.createSmallButton("Entfernen", theme, fontName, e -> {
             LoaderManager.uninstallLoader(loader.getLoaderName(), loader.getMcVersion());
             renderInstalledLoaders(container, theme, fontName, uiFont, boldFont, smallFont);
         });
+        removeBtn.setForeground(theme.errorColor);
+        removeBtn.setBorder(BorderFactory.createCompoundBorder(
+                new UIFactory.RoundedBorder(ThemeManager.withAlpha(theme.errorColor, 140), 1, DesignSystem.Radii.BUTTON_RADIUS - 2),
+                UIScale.border(6, 12, 6, 12)));
         actions.add(removeBtn);
+
+        JButton reinstallBtn = UIFactory.createSmallButton("Neu installieren", theme, fontName, e ->
+            installLoaderWithProgress(loader.getLoaderName(), loader.getMcVersion(), container, theme, fontName, uiFont, boldFont, smallFont));
+        actions.add(reinstallBtn);
 
         row.add(actions, BorderLayout.EAST);
         return row;
@@ -1059,5 +1110,66 @@ public class SettingsDialog extends JDialog {
         if (error.contains("No Xbox account")) return "No Xbox account found. Please create one.";
         if (error.contains("No refresh token")) return "Session expired. Please log in again.";
         return error;
+    }
+
+    private static final class DialogTitleBar extends JPanel {
+        private Point dragOffset;
+
+        private DialogTitleBar(JDialog dialog, String title, ThemeManager.Theme theme, String fontName) {
+            setLayout(new BorderLayout());
+            setOpaque(true);
+            setBackground(theme.toolbarBackground);
+            setPreferredSize(UIScale.dim(0, DesignSystem.Sizes.TITLEBAR_HEIGHT));
+            setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, theme.borderColor));
+
+            JLabel titleLabel = new JLabel(title);
+            titleLabel.setFont(DesignSystem.Typography.fontBold(DesignSystem.Typography.SIZE_LG));
+            titleLabel.setForeground(theme.textPrimary);
+            titleLabel.setBorder(UIFactory.border(0, 16, 0, 0));
+            add(titleLabel, BorderLayout.WEST);
+
+            JButton closeBtn = new JButton();
+            closeBtn.setContentAreaFilled(false);
+            closeBtn.setOpaque(true);
+            closeBtn.setBackground(theme.toolbarBackground);
+            closeBtn.setBorderPainted(false);
+            closeBtn.setFocusPainted(false);
+            closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            closeBtn.setToolTipText("Close");
+            closeBtn.setPreferredSize(UIFactory.dim(40, DesignSystem.Sizes.TITLEBAR_HEIGHT));
+            closeBtn.setIcon(IconGenerator.getIcon(IconGenerator.Icon.CLOSE, DesignSystem.Sizes.ICON_SIZE_SM, theme.textSecondary));
+            closeBtn.addActionListener(e -> dialog.dispose());
+            closeBtn.addMouseListener(new MouseAdapter() {
+                @Override public void mouseEntered(MouseEvent e) {
+                    closeBtn.setBackground(theme.errorColor);
+                    closeBtn.setIcon(IconGenerator.getIcon(IconGenerator.Icon.CLOSE, DesignSystem.Sizes.ICON_SIZE_SM, Color.WHITE));
+                }
+                @Override public void mouseExited(MouseEvent e) {
+                    closeBtn.setBackground(theme.toolbarBackground);
+                    closeBtn.setIcon(IconGenerator.getIcon(IconGenerator.Icon.CLOSE, DesignSystem.Sizes.ICON_SIZE_SM, theme.textSecondary));
+                }
+            });
+
+            JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            buttons.setOpaque(false);
+            buttons.add(closeBtn);
+            add(buttons, BorderLayout.EAST);
+
+            MouseAdapter drag = new MouseAdapter() {
+                @Override public void mousePressed(MouseEvent e) {
+                    if (e.getButton() == MouseEvent.BUTTON1) dragOffset = e.getPoint();
+                }
+                @Override public void mouseDragged(MouseEvent e) {
+                    if (dragOffset != null) {
+                        Point p = e.getLocationOnScreen();
+                        dialog.setLocation(p.x - dragOffset.x, p.y - dragOffset.y);
+                    }
+                }
+            };
+            addMouseListener(drag);
+            addMouseMotionListener(drag);
+            titleLabel.addMouseListener(drag);
+            titleLabel.addMouseMotionListener(drag);
+        }
     }
 }

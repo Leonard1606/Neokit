@@ -17,16 +17,17 @@ public class InfoRow extends PerfTile {
     public InfoRow(TileTheme tt, String label, String value) {
         super(tt, tt.altBg, 8);
         setBorder(UIScale.border(9, 12, 9, 12));
-        setContentLayout(new BorderLayout(KEY_GAP, 0));
+        setContentLayout(new BorderLayout(UIScale.px(KEY_GAP), 0));
 
-        keyLabel = UIFactory.label(label, tt.fontName, Font.BOLD, 11);
+        keyLabel = UIFactory.label(label, tt.fontName, Font.BOLD, 12);
         keyLabel.setForeground(tt.subtle);
-        addContent(keyLabel);
+        content.add(keyLabel, BorderLayout.WEST);
 
         valueText = new WrapText(value == null ? "\u2014" : value);
-        UIFactory.style(valueText, tt.fontName, Font.PLAIN, 11);
+        UIFactory.style(valueText, tt.fontName, Font.PLAIN, 12);
         valueText.setForeground(tt.text);
-        addContent(valueText);
+        valueText.setWrapToParentWidth(true);
+        content.add(valueText, BorderLayout.CENTER);
     }
 
     public void setValue(String value) {

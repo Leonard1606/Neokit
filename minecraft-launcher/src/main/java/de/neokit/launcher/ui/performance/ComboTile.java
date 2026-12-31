@@ -25,9 +25,7 @@ public class ComboTile extends PerfTile {
         addStrut(8);
 
         combo = new JComboBox<>(options);
-        UIFactory.style(combo, tt.fontName, Font.PLAIN, 12);
-        combo.setBackground(tt.theme.comboBoxBackground);
-        combo.setForeground(tt.theme.comboBoxForeground);
+        UIFactory.styleComboBox(combo, tt.theme, tt.fontName);
         combo.setFocusable(true);
         UIScale.setScaledMaxHeight(combo, 30);
         addContent(combo);

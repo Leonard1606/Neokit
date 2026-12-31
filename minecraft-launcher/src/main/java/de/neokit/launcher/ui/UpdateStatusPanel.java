@@ -38,21 +38,21 @@ public final class UpdateStatusPanel extends JPanel {
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setBackground(theme.background);
-        content.setBorder(new EmptyBorder(UIScale.px(28), UIScale.px(32), UIScale.px(28), UIScale.px(32)));
+        content.setBorder(UIScale.border(28, 32, 28, 32));
 
-        JLabel title = UIFactory.label("Updates & System Status", fontName, Font.BOLD, 24);
+        JLabel title = UIFactory.label("Updates & System Status", fontName, Font.BOLD, 26);
         title.setForeground(theme.titleColor);
         title.setAlignmentX(Component.LEFT_ALIGNMENT);
         content.add(title);
+        content.add(Box.createVerticalStrut(UIScale.px(8)));
 
         JLabel subtitle = UIFactory.label(
                 "Check for newer GitHub commits and missing launcher dependencies.",
-                fontName, Font.PLAIN, 12);
+                fontName, Font.PLAIN, 13);
         subtitle.setForeground(theme.subtleText);
         subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        content.add(Box.createVerticalStrut(UIScale.px(6)));
         content.add(subtitle);
-        content.add(Box.createVerticalStrut(UIScale.px(22)));
+        content.add(Box.createVerticalStrut(UIScale.px(24)));
 
         JPanel updateCard = UIFactory.createCardWithBorder(theme, false);
         updateCard.setLayout(new BorderLayout(UIScale.px(16), 0));
@@ -72,9 +72,12 @@ public final class UpdateStatusPanel extends JPanel {
         JPanel updateActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UIScale.px(8), 0));
         updateActions.setOpaque(false);
         refreshButton = UIFactory.createSecondaryButton("Check again", theme, fontName);
+        refreshButton.setBorder(UIScale.border(8, 16, 8, 16));
         updateButton = UIFactory.createAccentButton("Update now", theme, fontName);
-        githubButton = UIFactory.createAccentButton("Open GitHub", theme, fontName);
+        updateButton.setBorder(UIScale.border(10, 20, 10, 20));
         updateButton.setEnabled(false);
+        githubButton = UIFactory.createAccentButton("Open GitHub", theme, fontName);
+        githubButton.setBorder(UIScale.border(10, 20, 10, 20));
         githubButton.setEnabled(false);
         refreshButton.addActionListener(event -> refresh());
         updateButton.addActionListener(event -> updateNow());
@@ -97,9 +100,8 @@ public final class UpdateStatusPanel extends JPanel {
         content.add(dependencyList);
 
         JScrollPane scrollPane = new JScrollPane(content);
-        scrollPane.setBorder(null);
+        UIFactory.styleScrollPane(scrollPane, theme);
         scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scrollPane.getViewport().setBackground(theme.background);
         add(scrollPane, BorderLayout.CENTER);
 
         refresh();

@@ -26,11 +26,12 @@ public class AuthDialog extends JDialog {
     public AuthDialog(JFrame parent) {
         super(parent, "Authentication", true);
         this.parent = parent;
-        setSize(UIScale.dim(520, 440));
+        setSize(UIScale.dim(520, 460));
         setLocationRelativeTo(parent);
-        setMinimumSize(UIScale.dim(440, 360));
+        setMinimumSize(UIScale.dim(440, 380));
         setResizable(true);
         setIconImages(IconGenerator.getAppIcons());
+        getRootPane().setDefaultButton(null);
 
         createUI();
         loadSettings();
@@ -41,16 +42,21 @@ public class AuthDialog extends JDialog {
         String fontName = ThemeManager.getSystemFontName();
         ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
 
-        JPanel mainPanel = new JPanel(new BorderLayout(0, 10));
-        mainPanel.setBorder(UIScale.border(16, 20, 14, 20));
+        JPanel mainPanel = new JPanel(new BorderLayout(0, 16));
+        mainPanel.setBorder(UIScale.border(20, 24, 16, 24));
+        mainPanel.setBackground(theme.background);
 
         JLabel dialogTitle = new JLabel("Authentication");
-        UIFactory.style(dialogTitle, fontName, Font.BOLD, 18);
+        UIFactory.style(dialogTitle, fontName, Font.BOLD, 20);
         dialogTitle.setForeground(theme.titleColor);
+        dialogTitle.setBorder(UIScale.border(0, 0, 12, 0));
         mainPanel.add(dialogTitle, BorderLayout.NORTH);
 
         tabbedPane = new JTabbedPane();
         UIFactory.style(tabbedPane, fontName, Font.PLAIN, 12);
+        tabbedPane.setBackground(theme.panelBackground);
+        tabbedPane.setForeground(theme.textSecondary);
+        tabbedPane.setBorder(new UIFactory.RoundedBorder(theme.borderColor, 1, 12));
 
         tabbedPane.addTab("Offline", createOfflinePanel());
         tabbedPane.addTab("Demo", createDemoPanel());
@@ -58,17 +64,20 @@ public class AuthDialog extends JDialog {
 
         mainPanel.add(tabbedPane, BorderLayout.CENTER);
 
-        JPanel bottomPanel = new JPanel(new BorderLayout(0, 8));
+        JPanel bottomPanel = new JPanel(new BorderLayout(0, 12));
         bottomPanel.setOpaque(false);
+        bottomPanel.setBorder(UIScale.border(12, 0, 0, 0));
 
         statusLabel = new JLabel("Select an authentication method");
-        UIFactory.style(statusLabel, fontName, Font.PLAIN, 11);
+        UIFactory.style(statusLabel, fontName, Font.PLAIN, 12);
+        statusLabel.setForeground(theme.subtleText);
         statusLabel.setHorizontalAlignment(SwingConstants.CENTER);
         bottomPanel.add(statusLabel, BorderLayout.NORTH);
 
-            JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+            JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
             buttonPanel.setOpaque(false);
             JButton cancelBtn = UIFactory.createSecondaryButton("Cancel", theme, fontName);
+            cancelBtn.setBorder(UIScale.border(8, 16, 8, 16));
             cancelBtn.addActionListener(e -> dispose());
             buttonPanel.add(cancelBtn);
             bottomPanel.add(buttonPanel, BorderLayout.SOUTH);
@@ -76,7 +85,7 @@ public class AuthDialog extends JDialog {
         mainPanel.add(bottomPanel, BorderLayout.SOUTH);
 
         JScrollPane scrollPane = new JScrollPane(mainPanel);
-        scrollPane.setBorder(null);
+        UIFactory.styleScrollPane(scrollPane, theme);
         scrollPane.getVerticalScrollBar().setUnitIncrement(16);
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         add(scrollPane);
@@ -86,12 +95,15 @@ public class AuthDialog extends JDialog {
         String fontName = ThemeManager.getSystemFontName();
         ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
 
-        JPanel panel = new JPanel(new BorderLayout(0, 12));
-        panel.setBorder(UIScale.border(16, 16, 12, 16));
+        JPanel panel = new JPanel(new BorderLayout(0, 16));
+        panel.setBorder(UIScale.border(20, 20, 16, 20));
+        panel.setBackground(theme.panelBackground);
 
         JLabel infoLabel = new JLabel("<html><div style='text-align: center;'>Enter your Minecraft username for offline play.<br>A local UUID will be generated for single-player.</div></html>");
-        UIFactory.style(infoLabel, fontName, Font.PLAIN, 12);
+        UIFactory.style(infoLabel, fontName, Font.PLAIN, 13);
+        infoLabel.setForeground(theme.textSecondary);
         infoLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        infoLabel.setBorder(UIScale.border(0, 0, 16, 0));
         panel.add(infoLabel, BorderLayout.NORTH);
 
         JPanel formPanel = new JPanel(new GridBagLayout());
@@ -101,7 +113,8 @@ public class AuthDialog extends JDialog {
         gbc.anchor = GridBagConstraints.WEST;
 
         JLabel usernameLbl = new JLabel("Username:");
-        UIFactory.style(usernameLbl, fontName, Font.BOLD, 12);
+        UIFactory.style(usernameLbl, fontName, Font.BOLD, 13);
+        usernameLbl.setForeground(theme.foreground);
         gbc.gridx = 0;
         gbc.gridy = 0;
         gbc.weightx = 0;
@@ -109,7 +122,13 @@ public class AuthDialog extends JDialog {
 
         offlineUsernameField = new JTextField();
         UIFactory.style(offlineUsernameField, fontName, Font.PLAIN, 13);
-        offlineUsernameField.setPreferredSize(UIScale.dim(220, 28));
+        offlineUsernameField.setPreferredSize(UIScale.dim(240, 32));
+        offlineUsernameField.setBackground(theme.cardBackground);
+        offlineUsernameField.setForeground(theme.foreground);
+        offlineUsernameField.setCaretColor(theme.foreground);
+        offlineUsernameField.setBorder(BorderFactory.createCompoundBorder(
+                new UIFactory.RoundedBorder(theme.borderColor, 1, 10),
+                UIScale.border(8, 12, 8, 12)));
         gbc.gridx = 1;
         gbc.weightx = 1;
         formPanel.add(offlineUsernameField, gbc);
@@ -117,11 +136,13 @@ public class AuthDialog extends JDialog {
         panel.add(formPanel, BorderLayout.CENTER);
 
         JButton loginBtn = UIFactory.createAccentButton("Login Offline", theme, fontName);
-        loginBtn.setPreferredSize(UIScale.dim(160, 36));
+        loginBtn.setPreferredSize(UIScale.dim(180, 38));
+        loginBtn.setBorder(UIScale.border(10, 24, 10, 24));
         loginBtn.addActionListener(e -> loginOffline());
 
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
         btnPanel.setOpaque(false);
+        btnPanel.setBorder(UIScale.border(16, 0, 0, 0));
         btnPanel.add(loginBtn);
         panel.add(btnPanel, BorderLayout.SOUTH);
 
@@ -132,20 +153,24 @@ public class AuthDialog extends JDialog {
         String fontName = ThemeManager.getSystemFontName();
         ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
 
-        JPanel panel = new JPanel(new BorderLayout(0, 12));
-        panel.setBorder(UIScale.border(16, 16, 12, 16));
+        JPanel panel = new JPanel(new BorderLayout(0, 16));
+        panel.setBorder(UIScale.border(20, 20, 16, 20));
+        panel.setBackground(theme.panelBackground);
 
         JLabel infoLabel = new JLabel("<html><div style='text-align: center;'>Demo mode lets you try Minecraft<br>with limited functionality (no multiplayer).<br><br>No login required.</div></html>");
-        UIFactory.style(infoLabel, fontName, Font.PLAIN, 12);
+        UIFactory.style(infoLabel, fontName, Font.PLAIN, 13);
+        infoLabel.setForeground(theme.textSecondary);
         infoLabel.setHorizontalAlignment(SwingConstants.CENTER);
         panel.add(infoLabel, BorderLayout.CENTER);
 
         JButton demoBtn = UIFactory.createAccentButton("Start Demo Mode", theme, fontName);
-        demoBtn.setPreferredSize(UIScale.dim(160, 36));
+        demoBtn.setPreferredSize(UIScale.dim(180, 38));
+        demoBtn.setBorder(UIScale.border(10, 24, 10, 24));
         demoBtn.addActionListener(e -> loginDemo());
 
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
         btnPanel.setOpaque(false);
+        btnPanel.setBorder(UIScale.border(16, 0, 0, 0));
         btnPanel.add(demoBtn);
         panel.add(btnPanel, BorderLayout.SOUTH);
 
@@ -158,10 +183,13 @@ public class AuthDialog extends JDialog {
 
         JPanel panel = new JPanel(new BorderLayout(0, 16));
         panel.setBorder(UIScale.border(20, 20, 16, 20));
+        panel.setBackground(theme.panelBackground);
 
         JLabel infoLabel = new JLabel("<html><div style='text-align: center;'>Sign in with your Microsoft account<br>to play online and use skins.</div></html>");
         UIFactory.style(infoLabel, fontName, Font.PLAIN, 13);
+        infoLabel.setForeground(theme.textSecondary);
         infoLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        infoLabel.setBorder(UIScale.border(0, 0, 16, 0));
         panel.add(infoLabel, BorderLayout.NORTH);
 
         JPanel centerPanel = new JPanel(new GridBagLayout());
@@ -173,7 +201,8 @@ public class AuthDialog extends JDialog {
 
         JButton loginBtn = UIFactory.createAccentButton("Authenticate with Microsoft", theme, fontName);
         UIFactory.style(loginBtn, fontName, Font.BOLD, 15);
-        loginBtn.setPreferredSize(UIScale.dim(300, 50));
+        loginBtn.setPreferredSize(UIScale.dim(320, 44));
+        loginBtn.setBorder(UIScale.border(12, 24, 12, 24));
         loginBtn.addActionListener(e -> loginMicrosoft());
         this.loginBtn = loginBtn;
         centerPanel.add(loginBtn, gbc);
@@ -184,22 +213,28 @@ public class AuthDialog extends JDialog {
         codePanel.setVisible(false);
 
         JLabel codeTitleLabel = new JLabel("<html><div style='text-align: center;'><b>Enter this code at:</b> <a href='https://www.microsoft.com/link'>microsoft.com/link</a></div></html>");
-        UIFactory.style(codeTitleLabel, fontName, Font.PLAIN, 12);
+        UIFactory.style(codeTitleLabel, fontName, Font.PLAIN, 13);
+        codeTitleLabel.setForeground(theme.textSecondary);
         codeTitleLabel.setHorizontalAlignment(SwingConstants.CENTER);
         codeTitleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
         codePanel.add(codeTitleLabel);
+        codePanel.add(Box.createVerticalStrut(UIScale.px(8)));
 
         JLabel codeDisplayLabel = new JLabel("", SwingConstants.CENTER);
-        UIFactory.style(codeDisplayLabel, fontName, Font.BOLD, 24);
-        codeDisplayLabel.setForeground(theme.titleColor);
+        UIFactory.style(codeDisplayLabel, fontName, Font.BOLD, 26);
+        codeDisplayLabel.setForeground(theme.accentColor);
+        codeDisplayLabel.setBackground(theme.cardBackground);
+        codeDisplayLabel.setOpaque(true);
+        codeDisplayLabel.setBorder(new UIFactory.RoundedBorder(theme.borderColor, 1, 12));
         codeDisplayLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        codePanel.add(Box.createVerticalStrut(UIScale.px(8)));
+        codeDisplayLabel.setBorder(UIScale.border(12, 24, 12, 24));
         codePanel.add(codeDisplayLabel);
+        codePanel.add(Box.createVerticalStrut(UIScale.px(12)));
 
-        JButton copyCodeBtn = new JButton("Copy Code");
-        UIFactory.style(copyCodeBtn, fontName, Font.PLAIN, 12);
-        copyCodeBtn.setPreferredSize(UIScale.dim(120, 32));
+        JButton copyCodeBtn = UIFactory.createSecondaryButton("Copy Code", theme, fontName);
+        copyCodeBtn.setPreferredSize(UIScale.dim(130, 34));
         copyCodeBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+        copyCodeBtn.setBorder(UIScale.border(8, 16, 8, 16));
         copyCodeBtn.addActionListener(e -> {
             String code = codeDisplayLabel.getText();
             if (!code.isEmpty()) {
@@ -208,8 +243,8 @@ public class AuthDialog extends JDialog {
                 statusLabel.setForeground(ThemeManager.getCurrentTheme().successColor);
             }
         });
-        codePanel.add(Box.createVerticalStrut(UIScale.px(8)));
         codePanel.add(copyCodeBtn);
+        codePanel.add(Box.createVerticalStrut(UIScale.px(4)));
 
         gbc.gridy = 1;
         gbc.weighty = 1;
@@ -218,11 +253,13 @@ public class AuthDialog extends JDialog {
         panel.add(centerPanel, BorderLayout.CENTER);
 
         JButton logoutBtn = UIFactory.createSecondaryButton("Logout", theme, fontName);
-        logoutBtn.setPreferredSize(UIScale.dim(100, 36));
+        logoutBtn.setPreferredSize(UIScale.dim(110, 36));
+        logoutBtn.setBorder(UIScale.border(8, 16, 8, 16));
         logoutBtn.addActionListener(e -> logout());
 
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
         btnPanel.setOpaque(false);
+        btnPanel.setBorder(UIScale.border(16, 0, 0, 0));
         btnPanel.add(logoutBtn);
         panel.add(btnPanel, BorderLayout.SOUTH);
 

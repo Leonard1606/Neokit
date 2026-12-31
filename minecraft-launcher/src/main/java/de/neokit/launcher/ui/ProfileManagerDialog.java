@@ -36,25 +36,26 @@ public class ProfileManagerDialog extends JDialog {
     }
 
     private void buildUI() {
-        JPanel main = new JPanel(new BorderLayout(12, 0));
+        JPanel main = new JPanel(new BorderLayout(16, 0));
         main.setBackground(theme.background);
-        main.setBorder(UIScale.border(16, 16, 16, 16));
+        main.setBorder(UIScale.border(20, 24, 20, 24));
 
-        JPanel leftPanel = new JPanel(new BorderLayout(0, 8));
+        JPanel leftPanel = new JPanel(new BorderLayout(0, 12));
         leftPanel.setOpaque(false);
         leftPanel.setPreferredSize(UIScale.dim(220, 0));
 
         JPanel leftHeader = new JPanel(new BorderLayout());
         leftHeader.setOpaque(false);
+        leftHeader.setBorder(UIScale.border(0, 0, 12, 0));
 
         JLabel listTitle = new JLabel("Profiles");
-        UIFactory.style(listTitle, fontName, Font.BOLD, 14);
+        UIFactory.style(listTitle, fontName, Font.BOLD, 16);
         listTitle.setForeground(theme.titleColor);
         leftHeader.add(listTitle, BorderLayout.WEST);
 
-        JButton addBtn = UIFactory.createSmallButton("+", theme, fontName, e -> addProfile());
-        UIFactory.style(addBtn, fontName, Font.BOLD, 14);
-        addBtn.setBorder(UIScale.border(2, 8, 2, 8));
+        JButton addBtn = UIFactory.createAccentButton(" + Add", theme, fontName);
+        addBtn.setBorder(UIScale.border(6, 12, 6, 12));
+        addBtn.addActionListener(e -> addProfile());
         leftHeader.add(addBtn, BorderLayout.EAST);
 
         leftPanel.add(leftHeader, BorderLayout.NORTH);
@@ -66,7 +67,7 @@ public class ProfileManagerDialog extends JDialog {
         profileList.setForeground(theme.foreground);
         profileList.setSelectionBackground(theme.accentColor);
         profileList.setSelectionForeground(Color.WHITE);
-        profileList.setBorder(new UIFactory.RoundedBorder(theme.borderColor, 1, 6));
+        profileList.setBorder(new UIFactory.RoundedBorder(theme.borderColor, 1, 10));
         profileList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 showProfile(profileList.getSelectedValue());
@@ -74,10 +75,11 @@ public class ProfileManagerDialog extends JDialog {
         });
 
         JScrollPane listScroll = new JScrollPane(profileList);
-        listScroll.setBorder(null);
+        UIFactory.styleScrollPane(listScroll, theme);
         leftPanel.add(listScroll, BorderLayout.CENTER);
 
         JButton deleteBtn = UIFactory.createSecondaryButton("Delete", theme, fontName);
+        deleteBtn.setBorder(UIScale.border(8, 16, 8, 16));
         deleteBtn.addActionListener(e -> deleteProfile());
         leftPanel.add(deleteBtn, BorderLayout.SOUTH);
 
@@ -87,7 +89,7 @@ public class ProfileManagerDialog extends JDialog {
         detailPanel.setLayout(new BoxLayout(detailPanel, BoxLayout.Y_AXIS));
         detailPanel.setBackground(theme.cardBackground);
         detailPanel.setBorder(BorderFactory.createCompoundBorder(
-                new UIFactory.RoundedBorder(theme.borderColor, 1, 6),
+                new UIFactory.RoundedBorder(theme.borderColor, 1, 12),
                 UIScale.border(20, 20, 20, 20)
         ));
 
@@ -96,9 +98,10 @@ public class ProfileManagerDialog extends JDialog {
         selectHint.setForeground(theme.subtleText);
         selectHint.setAlignmentX(Component.LEFT_ALIGNMENT);
         detailPanel.add(selectHint);
+        detailPanel.add(Box.createVerticalStrut(UIScale.px(20)));
 
         JScrollPane detailScroll = new JScrollPane(detailPanel);
-        detailScroll.setBorder(null);
+        UIFactory.styleScrollPane(detailScroll, theme);
         detailScroll.getVerticalScrollBar().setUnitIncrement(16);
         detailScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         main.add(detailScroll, BorderLayout.CENTER);
@@ -280,8 +283,8 @@ public class ProfileManagerDialog extends JDialog {
         @Override
         public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
             LaunchProfile p = (LaunchProfile) value;
-            JPanel panel = new JPanel(new BorderLayout(6, 0));
-            panel.setBorder(UIScale.border(8, 10, 8, 10));
+            JPanel panel = new JPanel(new BorderLayout(8, 0));
+            panel.setBorder(UIScale.border(10, 12, 10, 12));
             panel.setOpaque(true);
 
             boolean isActive = p.id.equals(ConfigManager.getActiveProfile());
@@ -299,13 +302,14 @@ public class ProfileManagerDialog extends JDialog {
             textPanel.setOpaque(false);
 
             JLabel nameLabel = new JLabel(p.name);
-            UIFactory.style(nameLabel, fontName, Font.BOLD, 12);
+            UIFactory.style(nameLabel, fontName, Font.BOLD, 13);
             nameLabel.setForeground(isSelected ? Color.WHITE : theme.foreground);
             textPanel.add(nameLabel);
 
             if (p.lastVersion != null && !p.lastVersion.isEmpty()) {
+                textPanel.add(Box.createVerticalStrut(UIScale.px(2)));
                 JLabel verLabel = new JLabel(p.lastVersion);
-                UIFactory.style(verLabel, fontName, Font.PLAIN, 10);
+                UIFactory.style(verLabel, fontName, Font.PLAIN, 11);
                 verLabel.setForeground(isSelected ? new Color(220, 220, 220) : theme.subtleText);
                 textPanel.add(verLabel);
             }
@@ -314,9 +318,9 @@ public class ProfileManagerDialog extends JDialog {
 
             if (isActive && !isSelected) {
                 JLabel activeBadge = new JLabel("ACTIVE");
-                UIFactory.style(activeBadge, fontName, Font.BOLD, 8);
+                UIFactory.style(activeBadge, fontName, Font.BOLD, 9);
                 activeBadge.setForeground(theme.accentColor);
-                activeBadge.setBorder(UIScale.border(0, 4, 0, 0));
+                activeBadge.setBorder(UIScale.border(0, 8, 0, 0));
                 panel.add(activeBadge, BorderLayout.EAST);
             }
 

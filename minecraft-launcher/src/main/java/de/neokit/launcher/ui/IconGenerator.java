@@ -15,7 +15,9 @@ public class IconGenerator {
         VERSION_RELEASE, VERSION_SNAPSHOT, VERSION_BETA, VERSION_ALPHA, VERSION_UNKNOWN, VERSION_PLAY,
         PLAY,
         SETTINGS_GENERAL, SETTINGS_AUTH, SETTINGS_INFO,
-        BADGE_DOT, CHECK, X, WARNING, INFO
+        BADGE_DOT, CHECK, X, WARNING, INFO,
+        MINIMIZE, MAXIMIZE, CLOSE, RESTORE,
+        SYSTEM_INFO, NEWS
     }
 
     public static ImageIcon generate(Icon icon, int size, Color color) {
@@ -26,8 +28,8 @@ public class IconGenerator {
         g.setColor(color);
 
         double s = size;
-        double pad = s * 0.12;
-        double sw = Math.max(1.5, s * 0.09);
+        double pad = s * 0.16;
+        double sw = Math.max(1.5, Math.min(2.0, s * 0.085));
 
         switch (icon) {
             case HOME -> drawHome(g, s, pad, sw);
@@ -53,6 +55,12 @@ public class IconGenerator {
             case X -> drawX(g, s, sw);
             case WARNING -> drawWarning(g, s, pad, sw);
             case INFO -> drawInfo(g, s, pad, sw);
+            case MINIMIZE -> drawMinimize(g, s, pad, sw);
+            case MAXIMIZE -> drawMaximize(g, s, pad, sw);
+            case RESTORE -> drawRestore(g, s, pad, sw);
+            case CLOSE -> drawClose(g, s, pad, sw);
+            case SYSTEM_INFO -> drawSystemInfo(g, s, pad, sw);
+            case NEWS -> drawNews(g, s, pad, sw);
         }
 
         g.dispose();
@@ -65,23 +73,22 @@ public class IconGenerator {
     }
 
     private static void drawHome(Graphics2D g, double s, double pad, double sw) {
-        Path2D path = new Path2D.Double();
-        double mid = s / 2;
-        path.moveTo(mid, pad);
-        path.lineTo(s - pad, mid - pad * 0.5);
-        path.lineTo(s - pad * 1.5, mid - pad * 0.5);
-        path.lineTo(s - pad * 1.5, s - pad);
-        path.lineTo(pad * 1.5, s - pad);
-        path.lineTo(pad * 1.5, mid - pad * 0.5);
-        path.lineTo(pad, mid - pad * 0.5);
-        path.closePath();
         g.setStroke(new BasicStroke((float) sw, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.draw(path);
-        double doorW = s * 0.2;
-        double doorH = s * 0.28;
-        double doorX = mid - doorW / 2;
-        double doorY = s - pad - doorH;
-        g.fill(new Rectangle2D.Double(doorX, doorY, doorW, doorH));
+        double mid = s / 2;
+        Path2D roof = new Path2D.Double();
+        roof.moveTo(mid, pad);
+        roof.lineTo(s - pad, mid - s * 0.02);
+        roof.lineTo(pad, mid - s * 0.02);
+        roof.closePath();
+        g.draw(roof);
+        double x = pad + s * 0.12;
+        double y = mid - s * 0.02;
+        double w = s - x * 2;
+        double h = s - pad - y;
+        g.draw(new RoundRectangle2D.Double(x, y, w, h, s * 0.06, s * 0.06));
+        double doorW = s * 0.18;
+        double doorH = s * 0.24;
+        g.draw(new RoundRectangle2D.Double(mid - doorW / 2, s - pad - doorH, doorW, doorH, s * 0.04, s * 0.04));
     }
 
     private static void drawVersions(Graphics2D g, double s, double pad, double sw) {
@@ -309,13 +316,59 @@ public class IconGenerator {
         double cx = s / 2;
         double cy = s / 2;
         double r = (s - pad * 2) / 2;
-        g.setStroke(new BasicStroke(Math.max(2f, (float)(s * 0.08)), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setStroke(new BasicStroke((float) sw, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.draw(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2));
-        double dotR = r * 0.16;
-        g.fill(new Ellipse2D.Double(cx - dotR, cy - r * 0.45 - dotR, dotR * 2, dotR * 2));
-        double lineW = r * 0.32;
-        double lineH = r * 0.75;
-        g.fill(new Rectangle2D.Double(cx - lineW / 2, cy - r * 0.15, lineW, lineH));
+        g.draw(new Line2D.Double(cx, cy - r * 0.05, cx, cy + r * 0.45));
+        double dotR = Math.max(1.2, sw * 0.55);
+        g.fill(new Ellipse2D.Double(cx - dotR, cy - r * 0.42 - dotR, dotR * 2, dotR * 2));
+    }
+
+    private static void drawSystemInfo(Graphics2D g, double s, double pad, double sw) {
+        g.setStroke(new BasicStroke((float) sw, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        double x = pad;
+        double y = pad + s * 0.04;
+        double w = s - pad * 2;
+        double h = s * 0.52;
+        double r = s * 0.1;
+        g.draw(new RoundRectangle2D.Double(x, y, w, h, r, r));
+        double baseY = y + h;
+        g.draw(new Line2D.Double(s * 0.38, baseY + s * 0.12, s * 0.62, baseY + s * 0.12));
+        g.draw(new Line2D.Double(s * 0.5, baseY, s * 0.5, baseY + s * 0.12));
+        g.draw(new Line2D.Double(x + w * 0.22, y + h * 0.68, x + w * 0.38, y + h * 0.42));
+        g.draw(new Line2D.Double(x + w * 0.38, y + h * 0.42, x + w * 0.54, y + h * 0.58));
+        g.draw(new Line2D.Double(x + w * 0.54, y + h * 0.58, x + w * 0.74, y + h * 0.3));
+    }
+
+    private static void drawNews(Graphics2D g, double s, double pad, double sw) {
+        g.setStroke(new BasicStroke((float) sw, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        double x = pad;
+        double y = pad;
+        double w = s - pad * 2;
+        double h = s - pad * 2;
+        double fold = w * 0.28;
+        Path2D page = new Path2D.Double();
+        page.moveTo(x, y);
+        page.lineTo(x + w - fold, y);
+        page.lineTo(x + w, y + fold);
+        page.lineTo(x + w, y + h);
+        page.lineTo(x, y + h);
+        page.closePath();
+        g.draw(page);
+        Path2D corner = new Path2D.Double();
+        corner.moveTo(x + w - fold, y);
+        corner.lineTo(x + w - fold, y + fold);
+        corner.lineTo(x + w, y + fold);
+        g.draw(corner);
+        double lx = x + w * 0.2;
+        double rx = x + w * 0.62;
+        g.draw(new Line2D.Double(lx, y + h * 0.48, rx, y + h * 0.48));
+        g.draw(new Line2D.Double(lx, y + h * 0.64, x + w * 0.78, y + h * 0.64));
+        g.draw(new Line2D.Double(lx, y + h * 0.8, x + w * 0.72, y + h * 0.8));
+        double sx = x + w * 0.74;
+        double sy = y + h * 0.28;
+        double ss = s * 0.06;
+        g.draw(new Line2D.Double(sx - ss, sy, sx + ss, sy));
+        g.draw(new Line2D.Double(sx, sy - ss, sx, sy + ss));
     }
 
     private static void drawCheck(Graphics2D g, double s, double sw) {
@@ -393,6 +446,42 @@ public class IconGenerator {
     private static void drawDot(Graphics2D g, double s) {
         double r = s / 2;
         g.fill(new Ellipse2D.Double(0, 0, r * 2, r * 2));
+    }
+
+    private static void drawMinimize(Graphics2D g, double s, double pad, double sw) {
+        g.setStroke(new BasicStroke((float) sw, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        double barW = s * 0.6;
+        double barH = s * 0.12;
+        double x = pad;
+        double y = (s - barH) / 2;
+        g.fill(new Rectangle2D.Double(x, y, barW, barH));
+    }
+
+    private static void drawMaximize(Graphics2D g, double s, double pad, double sw) {
+        g.setStroke(new BasicStroke((float) sw, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        double w = s - pad * 2;
+        double h = s - pad * 2;
+        g.fill(new Rectangle2D.Double(pad, pad, w, h));
+    }
+
+    private static void drawRestore(Graphics2D g, double s, double pad, double sw) {
+        g.setStroke(new BasicStroke((float) sw, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        // Draw a square inside a square
+        double outerSize = s - pad * 2;
+        double innerSize = outerSize * 0.6;
+        double outerX = pad;
+        double outerY = pad;
+        double innerX = pad + (outerSize - innerSize) / 2;
+        double innerY = pad + (outerSize - innerSize) / 2;
+        
+        // Outer rectangle
+        g.draw(new Rectangle2D.Double(outerX, outerY, outerSize, outerSize));
+        // Inner rectangle
+        g.fill(new Rectangle2D.Double(innerX, innerY, innerSize, innerSize));
+    }
+
+    private static void drawClose(Graphics2D g, double s, double pad, double sw) {
+        drawX(g, s, sw);
     }
 
     public static List<java.awt.Image> getAppIcons() {

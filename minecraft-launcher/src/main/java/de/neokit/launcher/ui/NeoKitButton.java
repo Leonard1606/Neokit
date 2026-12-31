@@ -148,10 +148,9 @@ public class NeoKitButton extends JButton {
         g2.draw(body);
 
         if (enabled && hasFocus()) {
-            g2.setColor(hoverBorder);
-            g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
-                    10f, new float[]{3f, 3f}, 0f));
-            g2.draw(new RoundRectangle2D.Double(3, 3, w - 6, h - 6, radius, radius));
+            g2.setColor(ThemeManager.withAlpha(hoverBorder, 140));
+            g2.setStroke(new BasicStroke(1f));
+            g2.draw(new RoundRectangle2D.Double(2.5, 2.5, w - 5, h - 5, Math.max(0, radius - 2), Math.max(0, radius - 2)));
         }
 
         g2.dispose();

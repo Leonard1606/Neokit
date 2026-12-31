@@ -110,6 +110,14 @@
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-clean-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <failOnError>false</failOnError>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
                 <version>3.4.1</version>
                 <executions>
@@ -182,39 +190,6 @@
                                 </filter>
                             </filters>
                         </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>jpackage-maven-plugin</artifactId>
-                <version>2.0.0</version>
-                <configuration>
-                    <name>NeoKit Launcher</name>
-                    <dest>target/installer</dest>
-                    <vendor>NeoKit</vendor>
-                    <mainClass>de.neokit.launcher.Main</mainClass>
-                    <input>target</input>
-                    <type>exe</type>
-                    <appVersion>1.0.0</appVersion>
-                    <icon>src/main/resources/icon.ico</icon>
-                    <javaOptions>
-                        <javaOption>-Dfile.encoding=UTF-8</javaOption>
-                        <javaOption>-Xmx2G</javaOption>
-                    </javaOptions>
-                    <winMenu>true</winMenu>
-                    <winMenuHint>desktop</winMenuHint>
-                    <winConsole>false</winConsole>
-                    <licenseFile>LICENSE.txt</licenseFile>
-                    <skip>true</skip>
-                </configuration>
-                <executions>
-                    <execution>
-                        <id>create-installer</id>
-                        <phase>none</phase>
-                        <goals>
-                            <goal>jpackage</goal>
-                        </goals>
                     </execution>
                 </executions>
             </plugin>

@@ -89,43 +89,54 @@ public class SkinsPanel extends JPanel {
         titleRow.setOpaque(false);
 
         JLabel title = new JLabel("Skins");
-        UIFactory.style(title, fontName, Font.BOLD, 22);
+        UIFactory.style(title, fontName, Font.BOLD, 26);
         title.setForeground(theme.titleColor);
+        title.setBorder(UIScale.border(0, 0, 8, 0));
         titleRow.add(title, BorderLayout.WEST);
 
         JButton addSkinBtn = UIFactory.createAccentButton("+ Add Skin", theme, fontName);
+        addSkinBtn.setBorder(UIScale.border(8, 16, 8, 16));
         addSkinBtn.addActionListener(e -> showAddSkinDialog());
         titleRow.add(addSkinBtn, BorderLayout.EAST);
 
         header.add(titleRow, BorderLayout.NORTH);
 
         JLabel subtitle = new JLabel("Preview and organize skins, upload to your account, or use imported skins in offline worlds.");
-        UIFactory.style(subtitle, fontName, Font.PLAIN, 12);
+        UIFactory.style(subtitle, fontName, Font.PLAIN, 13);
         subtitle.setForeground(theme.subtleText);
-        subtitle.setBorder(UIScale.border(6, 0, 0, 0));
+        subtitle.setBorder(UIScale.border(8, 0, 16, 0));
         header.add(subtitle, BorderLayout.CENTER);
 
         JPanel searchRow = new JPanel(new BorderLayout());
         searchRow.setOpaque(false);
         searchRow.setBorder(UIScale.border(10, 0, 0, 0));
 
+        JPanel searchWrapper = new JPanel(new BorderLayout(0, 0));
+        searchWrapper.setOpaque(false);
+        
+        JLabel searchIcon = new JLabel();
+        searchIcon.setIcon(IconGenerator.getIcon(IconGenerator.Icon.INFO, UIScale.px(14), theme.subtleText));
+        searchIcon.setBorder(UIScale.border(0, 4, 0, 8));
+        searchWrapper.add(searchIcon, BorderLayout.WEST);
+        
         searchField = new JTextField();
         searchField.putClientProperty("JTextField.placeholderText", "Search skins...");
-        UIFactory.style(searchField, fontName, Font.PLAIN, 12);
-        searchField.setBackground(theme.comboBoxBackground);
+        UIFactory.style(searchField, fontName, Font.PLAIN, 13);
+        searchField.setBackground(theme.cardBackground);
         searchField.setForeground(theme.foreground);
         searchField.setCaretColor(theme.foreground);
         searchField.setBorder(BorderFactory.createCompoundBorder(
-                new UIFactory.RoundedBorder(theme.borderColor, 1, 6),
-                UIScale.border(7, 12, 7, 12)
+                new UIFactory.RoundedBorder(theme.borderColor, 1, 10),
+                UIScale.border(10, 16, 10, 16)
         ));
         searchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { applySearch(); }
             @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { applySearch(); }
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { applySearch(); }
         });
-
-        searchRow.add(searchField, BorderLayout.CENTER);
+        searchWrapper.add(searchField, BorderLayout.CENTER);
+        
+        searchRow.add(searchWrapper, BorderLayout.CENTER);
         header.add(searchRow, BorderLayout.SOUTH);
 
         add(header, BorderLayout.NORTH);
@@ -145,9 +156,7 @@ public class SkinsPanel extends JPanel {
         contentPanel.add(librarySection);
 
         scrollPane = new JScrollPane(contentPanel);
-        scrollPane.setBorder(null);
-        scrollPane.getViewport().setBackground(theme.background);
-        scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        UIFactory.styleScrollPane(scrollPane, theme);
         scrollPane.getVerticalScrollBar().setUnitIncrement(16);
         add(scrollPane, BorderLayout.CENTER);
     }

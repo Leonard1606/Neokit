@@ -28,7 +28,7 @@ public class TileGroup extends JPanel implements HfwLayout {
     public TileGroup(TileTheme tt, IconGenerator.Icon icon, String title, int minCellWidth) {
         this.tt = tt;
         setOpaque(false);
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        setLayout(new BorderLayout(0, UIScale.px(HEADER_GAP)));
         setAlignmentX(Component.LEFT_ALIGNMENT);
         setBorder(BorderFactory.createCompoundBorder(
                 new UIFactory.RoundedBorder(tt.border, 1, UIFactory.CARD_RADIUS),
@@ -37,46 +37,40 @@ public class TileGroup extends JPanel implements HfwLayout {
 
         header = new JPanel(new BorderLayout(10, 0));
         header.setOpaque(false);
-        header.setAlignmentX(Component.LEFT_ALIGNMENT);
-        header.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
 
-        JPanel titleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel titleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.px(10), 0));
         titleRow.setOpaque(false);
-        titleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        titleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
 
         JLabel iconLabel = new JLabel();
+        iconLabel.setVerticalAlignment(SwingConstants.CENTER);
         UIScale.setScaledIcon(iconLabel, icon, 14, tt.accent);
         titleRow.add(iconLabel);
 
         WrapText titleLabel = new WrapText(title);
-        UIFactory.style(titleLabel, tt.fontName, Font.BOLD, 13);
+        UIFactory.style(titleLabel, tt.fontName, Font.BOLD, 14);
         titleLabel.setForeground(tt.text);
         titleLabel.setMaxLines(1);
         titleLabel.setToolTipText(title);
         titleRow.add(titleLabel);
 
         header.add(titleRow, BorderLayout.WEST);
-        add(header);
-        add(Box.createVerticalStrut(UIScale.px(HEADER_GAP)));
+        add(header, BorderLayout.NORTH);
 
         content = new JPanel() {
             @Override
             public Dimension getPreferredSize() {
                 int w = getWidth() > 0 ? getWidth() : TileGroup.this.getWidth();
                 if (w <= 0) w = UIScale.px(FALLBACK_WIDTH);
-                if (content.getLayout() instanceof FlowGridLayout fg) {
+                if (getLayout() instanceof FlowGridLayout fg) {
                     return new Dimension(Math.max(1, super.getPreferredSize().width), fg.heightForWidth(this, w));
                 }
-                return new Dimension(Math.max(1, super.getPreferredSize().width), super.getPreferredSize().height);
+                return super.getPreferredSize();
             }
         };
         contentLayout = new FlowGridLayout(minCellWidth, 12, 12);
         content.setLayout(contentLayout);
         content.setOpaque(false);
-        content.setAlignmentX(Component.LEFT_ALIGNMENT);
-        content.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
-        add(content);
+        add(content, BorderLayout.CENTER);
     }
 
     public void setVerticalContent() {

@@ -2,15 +2,36 @@
 title NeoKit Launcher
 cd /d "%~dp0"
 
-where java >nul 2>nul
-if %errorlevel%==0 (
-    java -jar target\minecraft-launcher-1.0.0.jar
-    exit /b
+set "JAR=target\minecraft-launcher-1.0.0.jar"
+if not exist "%JAR%" (
+    echo [NeoKit] JAR nicht gefunden: %JAR%
+    echo [NeoKit] Bitte zuerst bauen: mvn -DskipTests package
+    echo.
+    pause
+    exit /b 1
 )
 
-if defined JAVA_HOME (
-    "%JAVA_HOME%\bin\javaw.exe" -jar target\minecraft-launcher-1.0.0-shaded.jar
-    exit /b
+where java >nul 2>nul
+if %errorlevel%==0 (
+    java -jar "%JAR%"
+    set "EXIT_CODE=%errorlevel%"
+    if not "%EXIT_CODE%"=="0" (
+        echo.
+        echo [NeoKit] Launcher beendet mit Fehlercode %EXIT_CODE%.
+        pause
+    )
+    exit /b %EXIT_CODE%
+)
+
+if defined JAVA_HOME if exist "%JAVA_HOME%\bin\java.exe" (
+    "%JAVA_HOME%\bin\java.exe" -jar "%JAR%"
+    set "EXIT_CODE=%errorlevel%"
+    if not "%EXIT_CODE%"=="0" (
+        echo.
+        echo [NeoKit] Launcher beendet mit Fehlercode %EXIT_CODE%.
+        pause
+    )
+    exit /b %EXIT_CODE%
 )
 
 echo.

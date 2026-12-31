@@ -14,6 +14,7 @@ public final class ErrorDialog {
 
     public static void show(Component parent, String title, String message) {
         ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
+        String fontName = ThemeManager.getSystemFontName();
         JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(parent), title,
                 Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
@@ -24,13 +25,16 @@ public final class ErrorDialog {
         details.setWrapStyleWord(true);
         details.setRows(8);
         details.setColumns(58);
-        details.setBorder(new EmptyBorder(10, 10, 10, 10));
-        details.setBackground(theme.panelBackgroundAlt);
+        UIFactory.style(details, fontName, Font.PLAIN, 12);
+        details.setBorder(UIScale.border(12, 14, 12, 14));
+        details.setBackground(theme.cardBackground);
         details.setForeground(theme.foreground);
         JScrollPane scroll = new JScrollPane(details);
-        scroll.setBorder(BorderFactory.createLineBorder(theme.borderColor));
+        UIFactory.styleScrollPane(scroll, theme);
+        scroll.getViewport().setBackground(theme.cardBackground);
 
-        JButton copyLogs = UIFactory.createSecondaryButton("Copy logs", theme, ThemeManager.getSystemFontName());
+        JButton copyLogs = UIFactory.createSecondaryButton("Copy logs", theme, fontName);
+        copyLogs.setBorder(UIScale.border(8, 16, 8, 16));
         copyLogs.addActionListener(event -> {
             try {
                 String logs = Files.readString(PlatformPaths.getLauncherLogFile());
@@ -44,21 +48,23 @@ public final class ErrorDialog {
             }
         });
 
-        JButton close = UIFactory.createAccentButton("Close", theme, ThemeManager.getSystemFontName());
+        JButton close = UIFactory.createAccentButton("Close", theme, fontName);
+        close.setBorder(UIScale.border(10, 20, 10, 20));
         close.addActionListener(event -> dialog.dispose());
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         actions.setOpaque(false);
+        actions.setBorder(UIScale.border(16, 0, 0, 0));
         actions.add(copyLogs);
         actions.add(close);
 
-        JPanel content = new JPanel(new BorderLayout(0, 14));
+        JPanel content = new JPanel(new BorderLayout(0, 16));
         content.setBackground(theme.background);
-        content.setBorder(new EmptyBorder(16, 16, 16, 16));
+        content.setBorder(UIScale.border(20, 20, 16, 20));
         content.add(scroll, BorderLayout.CENTER);
         content.add(actions, BorderLayout.SOUTH);
         dialog.setContentPane(content);
         dialog.pack();
-        dialog.setMinimumSize(new Dimension(560, 250));
+        dialog.setMinimumSize(UIScale.dim(560, 260));
         dialog.setLocationRelativeTo(parent);
         ThemeManager.applyTheme(dialog);
         dialog.setVisible(true);
