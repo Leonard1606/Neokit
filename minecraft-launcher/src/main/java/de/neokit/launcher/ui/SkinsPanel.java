@@ -44,7 +44,6 @@ public class SkinsPanel extends JPanel {
     private boolean skinLoadFailed = false;
     private final ConcurrentHashMap<String, BufferedImage> imageCache = new ConcurrentHashMap<>();
     private double headYaw = 0;
-    private javax.swing.Timer animTimer;
     private JLabel modelTypeLabel;
 
     public SkinsPanel(ThemeManager.Theme theme, String fontName) {
@@ -71,11 +70,10 @@ public class SkinsPanel extends JPanel {
     }
 
     private void startAnimation() {
-        animTimer = new javax.swing.Timer(50, e -> {
-            headYaw += 0.02;
-            if (skinPreviewPanel != null) {
-                skinPreviewPanel.repaint();
-            }
+        javax.swing.Timer animTimer = new javax.swing.Timer(50, e -> {
+            headYaw += 0.03;
+            if (headYaw > Math.PI * 2) headYaw -= Math.PI * 2;
+            skinPreviewPanel.repaint();
         });
         animTimer.start();
     }

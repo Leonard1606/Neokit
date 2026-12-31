@@ -44,7 +44,6 @@ public class SettingsDialog extends JDialog {
     private JCheckBox offlineSkinCheckBox;
     private JLabel authStatusLabel;
     private JButton msLoginBtn;
-    private JLabel versionLabel;
     private JPanel[] tabPanels;
     private int activeTabIndex = 0;
     private JPanel[] tabButtons;
@@ -595,7 +594,7 @@ public class SettingsDialog extends JDialog {
 
         panel.add(Box.createVerticalStrut(UIScale.px(6)));
 
-        versionLabel = new JLabel("Version 1.0.0");
+        JLabel versionLabel = new JLabel("Version 1.0.0");
         versionLabel.setFont(uiFont);
         versionLabel.setForeground(theme.subtleText);
         versionLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
