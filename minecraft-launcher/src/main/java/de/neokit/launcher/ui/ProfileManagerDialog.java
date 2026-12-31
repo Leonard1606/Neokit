@@ -18,7 +18,6 @@ public class ProfileManagerDialog extends JDialog {
     private JCheckBox optimistCheck;
     private JSpinner maxRamSpinner, minRamSpinner;
     private JPanel detailPanel;
-    private boolean editing = false;
 
     public ProfileManagerDialog(JFrame parent) {
         super(parent, "Profile Manager", true);
@@ -141,7 +140,8 @@ public class ProfileManagerDialog extends JDialog {
         if (result == JOptionPane.YES_OPTION) {
             ConfigManager.getProfiles().remove(profile);
             ConfigManager.saveConfig();
-            if (profile.id.equals(ConfigManager.getActiveProfile())) {
+            LaunchProfile active = ConfigManager.getActiveProfile();
+            if (active != null && profile.id.equals(active.id)) {
                 ConfigManager.setActiveProfile("");
             }
             loadProfiles();
@@ -277,14 +277,6 @@ public class ProfileManagerDialog extends JDialog {
         }
     }
 
-    public boolean isEditing() {
-        return editing;
-    }
-
-    public void setEditing(boolean editing) {
-        this.editing = editing;
-    }
-
     private class ProfileListRenderer extends DefaultListCellRenderer {
         @Override
         public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
@@ -293,7 +285,8 @@ public class ProfileManagerDialog extends JDialog {
             panel.setBorder(UIScale.border(10, 12, 10, 12));
             panel.setOpaque(true);
 
-            boolean isActive = p.id.equals(ConfigManager.getActiveProfile());
+            LaunchProfile active = ConfigManager.getActiveProfile();
+            boolean isActive = active != null && p.id.equals(active.id);
 
             if (isSelected) {
                 panel.setBackground(theme.accentColor);

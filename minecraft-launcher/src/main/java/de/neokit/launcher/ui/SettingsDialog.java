@@ -209,7 +209,7 @@ public class SettingsDialog extends JDialog {
         tabPanels[0] = createGeneralTab(theme, fontName, uiFont, boldFont, smallFont);
         tabPanels[1] = createAuthTab(theme, fontName, uiFont, boldFont, smallFont);
         tabPanels[2] = createPerformanceTab(theme, fontName);
-        tabPanels[3] = createAboutTab(theme, fontName, uiFont, boldFont);
+        tabPanels[3] = createAboutTab(theme, fontName, uiFont);
         tabPanels[4] = createLoadersTab(theme, fontName, uiFont, boldFont, smallFont);
 
         for (JPanel panel : tabPanels) {
@@ -255,7 +255,7 @@ public class SettingsDialog extends JDialog {
         panel.add(sectionTitle);
         panel.add(Box.createVerticalStrut(UIScale.px(24)));
 
-        panel.add(createFieldRow("Java Path", "Path to Java executable (use 'auto' for auto-detect)", theme, fontName, uiFont, boldFont, smallFont, () -> {
+        panel.add(createFieldRow("Java Path", "Path to Java executable (use 'auto' for auto-detect)", theme, boldFont, smallFont, () -> {
             javaPathField = new JTextField();
             javaPathField.setFont(uiFont);
             javaPathField.setBackground(theme.comboBoxBackground);
@@ -265,9 +265,9 @@ public class SettingsDialog extends JDialog {
                 BorderFactory.createEmptyBorder(8, 12, 8, 12)
             ));
 
-            JButton detectBtn = UIFactory.createSmallButton("Auto-detect", theme, fontName, e -> onDetectJava());
+            JButton detectBtn = UIFactory.createSmallButton("Auto-detect", theme, fontName, _ -> onDetectJava());
             detectBtn.setFocusPainted(false);
-            JButton browseBtn = UIFactory.createSmallButton("Browse...", theme, fontName, e -> onBrowseJava());
+            JButton browseBtn = UIFactory.createSmallButton("Browse...", theme, fontName, _ -> onBrowseJava());
             browseBtn.setFocusPainted(false);
 
             JPanel fieldPanel = new JPanel(new BorderLayout(8, 0));
@@ -281,10 +281,10 @@ public class SettingsDialog extends JDialog {
             return fieldPanel;
         }));
 
-        panel.add(createFieldRow("Theme", "Application color theme", theme, fontName, uiFont, boldFont, smallFont, () -> {
+        panel.add(createFieldRow("Theme", "Application color theme", theme, boldFont, smallFont, () -> {
             themeComboBox = new JComboBox<>(ThemeManager.getThemeNames());
             UIFactory.styleComboBox(themeComboBox, theme, fontName);
-            themeComboBox.addActionListener(e -> {
+            themeComboBox.addActionListener(_ -> {
                 String selected = (String) themeComboBox.getSelectedItem();
                 if (selected != null) {
                     ThemeManager.applyTheme(parentFrame);
@@ -293,7 +293,7 @@ public class SettingsDialog extends JDialog {
             return themeComboBox;
         }));
 
-        panel.add(createFieldRow("Minecraft Directory", "Where Minecraft stores game data", theme, fontName, uiFont, boldFont, smallFont, () -> {
+        panel.add(createFieldRow("Minecraft Directory", "Where Minecraft stores game data", theme, boldFont, smallFont, () -> {
             minecraftDirField = new JTextField();
             minecraftDirField.setFont(uiFont);
             minecraftDirField.setBackground(theme.comboBoxBackground);
@@ -303,7 +303,7 @@ public class SettingsDialog extends JDialog {
                 BorderFactory.createEmptyBorder(8, 12, 8, 12)
             ));
 
-            JButton browseBtn = UIFactory.createSmallButton("Browse...", theme, fontName, e -> onBrowseDir());
+            JButton browseBtn = UIFactory.createSmallButton("Browse...", theme, fontName, _ -> onBrowseDir());
             browseBtn.setFocusPainted(false);
 
             JPanel fieldPanel = new JPanel(new BorderLayout(8, 0));
@@ -341,14 +341,14 @@ public class SettingsDialog extends JDialog {
         panel.add(sectionTitle);
         panel.add(Box.createVerticalStrut(UIScale.px(24)));
 
-        panel.add(createFieldRow("Auth Mode", "Authentication method for Minecraft", theme, fontName, uiFont, boldFont, smallFont, () -> {
+        panel.add(createFieldRow("Auth Mode", "Authentication method for Minecraft", theme, boldFont, smallFont, () -> {
             authModeComboBox = new JComboBox<>(new String[]{"offline", "demo", "online"});
             UIFactory.styleComboBox(authModeComboBox, theme, fontName);
-            authModeComboBox.addActionListener(e -> updateAuthStatus());
+            authModeComboBox.addActionListener(_ -> updateAuthStatus());
             return authModeComboBox;
         }));
 
-        panel.add(createFieldRow("Username", "Your Minecraft username", theme, fontName, uiFont, boldFont, smallFont, () -> {
+        panel.add(createFieldRow("Username", "Your Minecraft username", theme, boldFont, smallFont, () -> {
             usernameField = new JTextField();
             usernameField.setFont(uiFont);
             usernameField.setBackground(theme.comboBoxBackground);
@@ -365,7 +365,7 @@ public class SettingsDialog extends JDialog {
             return usernameField;
         }));
 
-        panel.add(createFieldRow("Offline skin", "Use the selected imported skin when launching in offline mode", theme, fontName, uiFont, boldFont, smallFont, () -> {
+        panel.add(createFieldRow("Offline skin", "Use the selected imported skin when launching in offline mode", theme, boldFont, smallFont, () -> {
             offlineSkinCheckBox = new JCheckBox("Use selected skin in offline mode");
             offlineSkinCheckBox.setFont(uiFont);
             offlineSkinCheckBox.setForeground(theme.foreground);
@@ -385,7 +385,7 @@ public class SettingsDialog extends JDialog {
         msLoginBtn.setBorder(BorderFactory.createEmptyBorder(10, 24, 10, 24));
         msLoginBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
         msLoginBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, msLoginBtn.getPreferredSize().height));
-        msLoginBtn.addActionListener(e -> onMicrosoftLogin());
+        msLoginBtn.addActionListener(_ -> onMicrosoftLogin());
         panel.add(msLoginBtn);
         panel.add(Box.createVerticalStrut(UIScale.px(12)));
 
@@ -438,7 +438,7 @@ public class SettingsDialog extends JDialog {
         minRamBox = minRamTile.getCombo();
         selectRamCombo(minRamBox, ConfigManager.getMinRam());
 
-        maxRamBox.addActionListener(e -> rebuildMinRamOptions());
+        maxRamBox.addActionListener(_ -> rebuildMinRamOptions());
 
         StatTile recTile = new StatTile(tt, "Recommended", theme.successColor);
         recTile.setValue(recommended + " GB");
@@ -548,7 +548,7 @@ public class SettingsDialog extends JDialog {
         if (digits.isEmpty()) return 1;
         try {
             return Integer.parseInt(digits);
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException _) {
             return 1;
         }
     }
@@ -570,7 +570,7 @@ public class SettingsDialog extends JDialog {
         ConfigManager.setJVMArgs(args);
     }
 
-    private JPanel createAboutTab(ThemeManager.Theme theme, String fontName, Font uiFont, Font boldFont) {
+    private JPanel createAboutTab(ThemeManager.Theme theme, String fontName, Font uiFont) {
         TabScroll panel = new TabScroll();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBackground(theme.background);
@@ -728,7 +728,7 @@ public class SettingsDialog extends JDialog {
 
         JButton installBtn = UIFactory.createAccentButton("Loader installieren", theme, fontName);
         installBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
-        installBtn.addActionListener(e -> {
+        installBtn.addActionListener(_ -> {
             String mc = (String) mcVersionBox.getSelectedItem();
             String loader = (String) loaderBox.getSelectedItem();
             if (mc == null || loader == null) return;
@@ -823,7 +823,7 @@ public class SettingsDialog extends JDialog {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
 
-        JButton removeBtn = UIFactory.createSmallButton("Entfernen", theme, fontName, e -> {
+        JButton removeBtn = UIFactory.createSmallButton("Entfernen", theme, fontName, _ -> {
             LoaderManager.uninstallLoader(loader.getLoaderName(), loader.getMcVersion());
             renderInstalledLoaders(container, theme, fontName, uiFont, boldFont, smallFont);
         });
@@ -833,7 +833,7 @@ public class SettingsDialog extends JDialog {
                 UIScale.border(6, 12, 6, 12)));
         actions.add(removeBtn);
 
-        JButton reinstallBtn = UIFactory.createSmallButton("Neu installieren", theme, fontName, e ->
+        JButton reinstallBtn = UIFactory.createSmallButton("Neu installieren", theme, fontName, _ ->
             installLoaderWithProgress(loader.getLoaderName(), loader.getMcVersion(), container, theme, fontName, uiFont, boldFont, smallFont));
         actions.add(reinstallBtn);
 
@@ -876,7 +876,7 @@ public class SettingsDialog extends JDialog {
             }
         }, ShutdownManager.getInstance().getExecutorService())
                 .orTimeout(15, java.util.concurrent.TimeUnit.MINUTES)
-                .exceptionally(ex -> null)
+                .exceptionally(_ -> null)
                 .thenAcceptAsync(installed -> {
                     dialog.dispose();
                     if (installed != null) {
@@ -898,8 +898,8 @@ public class SettingsDialog extends JDialog {
         return String.format("#%02x%02x%02x", c.getRed(), c.getGreen(), c.getBlue());
     }
 
-    private JPanel createFieldRow(String label, String description, ThemeManager.Theme theme, String fontName,
-                                   Font uiFont, Font boldFont, Font smallFont, java.util.function.Supplier<JComponent> fieldSupplier) {
+    private JPanel createFieldRow(String label, String description, ThemeManager.Theme theme,
+                                   Font boldFont, Font smallFont, java.util.function.Supplier<JComponent> fieldSupplier) {
         JPanel row = new JPanel();
         row.setLayout(new BoxLayout(row, BoxLayout.Y_AXIS));
         row.setOpaque(false);
@@ -963,8 +963,8 @@ public class SettingsDialog extends JDialog {
         } else {
             switch (mode) {
                 case "online":
-                    if (ConfigManager.getAccessToken() != null && !ConfigManager.getAccessToken().isEmpty()) {
-                        status = "Online mode \u2014 " + ConfigManager.getUsername();
+                    if (!ConfigManager.getAccessToken().isEmpty()) {
+                        status = "Online mode — " + ConfigManager.getUsername();
                         color = theme.successColor;
                     } else {
                         status = "Online mode — Click 'Login with Microsoft'";
@@ -1000,9 +1000,8 @@ public class SettingsDialog extends JDialog {
         authStatusLabel.setText("Requesting device code...");
         authStatusLabel.setForeground(ThemeManager.getCurrentTheme().subtleText);
 
-        CompletableFuture<MicrosoftAuthProvider.AuthResult> future = AuthManager.loginMicrosoft(status -> {
-            SwingUtilities.invokeLater(() -> authStatusLabel.setText(status));
-        });
+        CompletableFuture<MicrosoftAuthProvider.AuthResult> future = AuthManager.loginMicrosoft(
+                status -> SwingUtilities.invokeLater(() -> authStatusLabel.setText(status)));
 
         future.thenAcceptAsync(result -> SwingUtilities.invokeLater(() -> {
             msLoginBtn.setEnabled(true);
