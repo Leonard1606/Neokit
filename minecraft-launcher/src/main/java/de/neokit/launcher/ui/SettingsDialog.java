@@ -78,7 +78,7 @@ public class SettingsDialog extends JDialog {
         rootPanel.setBorder(BorderFactory.createLineBorder(theme.borderColor, 1));
         setContentPane(rootPanel);
 
-        DialogTitleBar titleBar = new DialogTitleBar(this, "Settings", theme, fontName);
+        DialogTitleBar titleBar = new DialogTitleBar(this, "Settings", theme);
         rootPanel.add(titleBar, BorderLayout.NORTH);
 
         JPanel mainPanel = new JPanel(new BorderLayout());
@@ -208,7 +208,7 @@ public class SettingsDialog extends JDialog {
 
         tabPanels[0] = createGeneralTab(theme, fontName, uiFont, boldFont, smallFont);
         tabPanels[1] = createAuthTab(theme, fontName, uiFont, boldFont, smallFont);
-        tabPanels[2] = createPerformanceTab(theme, fontName, uiFont, boldFont, smallFont);
+        tabPanels[2] = createPerformanceTab(theme, fontName);
         tabPanels[3] = createAboutTab(theme, fontName, uiFont, boldFont);
         tabPanels[4] = createLoadersTab(theme, fontName, uiFont, boldFont, smallFont);
 
