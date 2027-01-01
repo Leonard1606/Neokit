@@ -1113,9 +1113,9 @@ public class MainWindow extends JFrame {
         javaLabel = new JLabel("Java: Wird geprüft...");
         UIFactory.style(javaLabel, fontName, Font.PLAIN, 12);
         javaLabel.setForeground(theme.subtleText);
-        javaLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        javaLabel.setHorizontalAlignment(SwingConstants.LEFT);
 
-        JPanel leftStatusPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+        JPanel leftStatusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         leftStatusPanel.setOpaque(false);
         leftStatusPanel.setBorder(UIScale.border(0, 12, 0, 12));
         javaLabel.setToolTipText("Java wird geprüft");
@@ -1222,7 +1222,8 @@ public class MainWindow extends JFrame {
         left.gridy = 0;
         left.weightx = 1.0;
         left.weighty = 1.0;
-        left.fill = GridBagConstraints.BOTH;
+        left.anchor = GridBagConstraints.CENTER;
+        left.fill = GridBagConstraints.VERTICAL;
         glassPanel.add(leftStatusPanel, left);
 
         GridBagConstraints center = new GridBagConstraints();
