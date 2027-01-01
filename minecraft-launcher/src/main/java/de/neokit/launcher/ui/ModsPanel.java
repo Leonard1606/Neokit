@@ -1212,10 +1212,7 @@ public class ModsPanel extends JPanel {
                     }
                     JOptionPane.showMessageDialog(getOwnerFrame(), message.toString(),
                             "Installed", JOptionPane.INFORMATION_MESSAGE);
-                    selectedMod = null;
-                    detailPanel.removeAll();
-                    detailPanel.revalidate();
-                    detailPanel.repaint();
+                    selectMod(hit);
                 }, error -> {
                     scanInstalledMods();
                     refreshList();
