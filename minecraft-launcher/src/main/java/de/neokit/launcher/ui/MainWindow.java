@@ -1093,10 +1093,14 @@ public class MainWindow extends JFrame {
     }
 
     private JPanel createBottomBar(ThemeManager.Theme theme, String fontName) {
-        JPanel bar = new JPanel(new BorderLayout());
+        JPanel bar = new JPanel(new BorderLayout()) {
+            @Override
+            public Dimension getPreferredSize() {
+                return UIScale.dim(0, 64);
+            }
+        };
         bar.setOpaque(false);
         bar.setBorder(UIScale.border(0, 0, 0, 0));
-        bar.setPreferredSize(UIScale.dim(0, 64));
 
         JPanel glassPanel = UIFactory.createGlassPanel(theme, DesignSystem.Colors.BG_SECONDARY);
         glassPanel.setLayout(new GridBagLayout());
@@ -1109,10 +1113,11 @@ public class MainWindow extends JFrame {
         javaLabel = new JLabel("Java: Wird geprüft...");
         UIFactory.style(javaLabel, fontName, Font.PLAIN, 12);
         javaLabel.setForeground(theme.subtleText);
+        javaLabel.setHorizontalAlignment(SwingConstants.CENTER);
 
-        JPanel leftStatusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        JPanel leftStatusPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
         leftStatusPanel.setOpaque(false);
-        leftStatusPanel.setBorder(UIScale.border(0, 24, 0, 12));
+        leftStatusPanel.setBorder(UIScale.border(0, 12, 0, 12));
         javaLabel.setToolTipText("Java wird geprüft");
         leftStatusPanel.add(javaLabel);
 
