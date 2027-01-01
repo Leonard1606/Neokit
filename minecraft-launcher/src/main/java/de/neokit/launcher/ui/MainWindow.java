@@ -1099,20 +1099,22 @@ public class MainWindow extends JFrame {
         bar.setPreferredSize(UIScale.dim(0, 64));
 
         JPanel glassPanel = UIFactory.createGlassPanel(theme, DesignSystem.Colors.BG_SECONDARY);
-        glassPanel.setLayout(new BorderLayout(8, 0));
+        glassPanel.setLayout(new GridBagLayout());
         glassPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, theme.borderColor));
 
         statusLabel = new JLabel("Bereit");
         UIFactory.style(statusLabel, fontName, Font.PLAIN, 12);
         statusLabel.setForeground(theme.subtleText);
 
-        javaLabel = new JLabel("Java: Wird gepr?ft...");
+        javaLabel = new JLabel("Java: Wird geprüft...");
         UIFactory.style(javaLabel, fontName, Font.PLAIN, 12);
         javaLabel.setForeground(theme.subtleText);
 
         JPanel leftStatusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         leftStatusPanel.setOpaque(false);
         leftStatusPanel.setBorder(UIScale.border(0, 24, 0, 12));
+        statusLabel.setToolTipText("Bereit");
+        javaLabel.setToolTipText("Java wird geprüft");
         leftStatusPanel.add(statusLabel);
         leftStatusPanel.add(javaLabel);
 
@@ -1131,6 +1133,7 @@ public class MainWindow extends JFrame {
         userLabel = new JLabel("Nicht angemeldet");
         UIFactory.style(userLabel, fontName, Font.PLAIN, 12);
         userLabel.setForeground(theme.subtleText);
+        userLabel.setMaximumSize(UIScale.dim(180, 32));
 
         JButton signInBtn = UIFactory.createAccentButton("Anmelden", theme, fontName);
         UIFactory.style(signInBtn, fontName, Font.BOLD, 12);
@@ -1200,33 +1203,96 @@ public class MainWindow extends JFrame {
         rightSide.add(profileBtn);
         rightSide.add(playButton);
 
-        glassPanel.add(leftStatusPanel, BorderLayout.WEST);
-        glassPanel.add(progressPanel, BorderLayout.CENTER);
-        glassPanel.add(rightSide, BorderLayout.EAST);
+        GridBagConstraints left = new GridBagConstraints();
+        left.gridx = 0;
+        left.gridy = 0;
+        left.weightx = 1.0;
+        left.weighty = 1.0;
+        left.fill = GridBagConstraints.BOTH;
+        glassPanel.add(leftStatusPanel, left);
+
+        GridBagConstraints center = new GridBagConstraints();
+        center.gridx = 1;
+        center.gridy = 0;
+        center.weightx = 0.0;
+        center.weighty = 1.0;
+        center.fill = GridBagConstraints.VERTICAL;
+        glassPanel.add(progressPanel, center);
+
+        GridBagConstraints right = new GridBagConstraints();
+        right.gridx = 2;
+        right.gridy = 0;
+        right.weightx = 0.0;
+        right.weighty = 1.0;
+        right.fill = GridBagConstraints.VERTICAL;
+        glassPanel.add(rightSide, right);
 
         bar.add(glassPanel, BorderLayout.CENTER);
 
         return bar;
     }
 
+    private void setStatusText(String text, Color color) {
+        Runnable update = () -> {
+            statusLabel.setText(text);
+            statusLabel.setToolTipText(text);
+            statusLabel.setForeground(color);
+            statusLabel.getParent().revalidate();
+            statusLabel.getParent().repaint();
+        };
+        if (SwingUtilities.isEventDispatchThread()) update.run();
+        else SwingUtilities.invokeLater(update);
+    }
+
+    private void setJavaStatusText(String text, Color color) {
+        Runnable update = () -> {
+            javaLabel.setText(text);
+            javaLabel.setToolTipText(text);
+            javaLabel.setForeground(color);
+            javaLabel.getParent().revalidate();
+            javaLabel.getParent().repaint();
+        };
+        if (SwingUtilities.isEventDispatchThread()) update.run();
+        else SwingUtilities.invokeLater(update);
+    }
+
+    private void setProgressVisible(boolean visible) {
+        Runnable update = () -> {
+            progressBar.setVisible(visible);
+            progressBar.revalidate();
+            progressBar.repaint();
+            progressBar.getParent().revalidate();
+        };
+        if (SwingUtilities.isEventDispatchThread()) update.run();
+        else SwingUtilities.invokeLater(update);
+    }
+
     private void updateUserLabel() {
         String username = ConfigManager.getUsername();
         ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
         boolean loggedIn = ConfigManager.isAuthenticated() && !username.equals("Player");
+        Runnable update = () -> {
         if (loggedIn) {
             userLabel.setText(" " + username);
+            userLabel.setToolTipText(username);
             userLabel.setIcon(IconGenerator.getIcon(IconGenerator.Icon.USER, UIScale.px(14), theme.foreground));
             userLabel.setForeground(theme.foreground);
             logoutButton.setVisible(true);
             setAuthButtonVisible("auth-signin", false);
         } else {
             userLabel.setText("Nicht angemeldet");
+            userLabel.setToolTipText("Nicht angemeldet");
             userLabel.setIcon(null);
             userLabel.setForeground(theme.subtleText);
             logoutButton.setVisible(false);
             setAuthButtonVisible("auth-signin", true);
         }
+        userLabel.getParent().revalidate();
+        userLabel.getParent().repaint();
         homePanel.updateUser();
+        };
+        if (SwingUtilities.isEventDispatchThread()) update.run();
+        else SwingUtilities.invokeLater(update);
     }
 
     private void setAuthButtonVisible(String name, boolean visible) {
@@ -1243,11 +1309,8 @@ public class MainWindow extends JFrame {
     private void loadVersions() {
         ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
         homePanel.setLoadingVersions(true);
-        statusLabel.setText("Versionen werden geladen...");
-        statusLabel.setForeground(theme.foreground);
-        progressBar.setVisible(true);
-        progressBar.revalidate();
-        progressBar.repaint();
+        setStatusText("Versionen werden geladen...", theme.foreground);
+        setProgressVisible(true);
         playButton.setEnabled(false);
         homePanel.setLaunchEnabled(false);
 
@@ -1277,17 +1340,13 @@ public class MainWindow extends JFrame {
                     versionList.setSelectedIndex(0);
                 }
 
-                progressBar.setVisible(false);
-                progressBar.revalidate();
-                progressBar.repaint();
+                setProgressVisible(false);
 
                 if (!versions.isEmpty()) {
-                    statusLabel.setText("Bereit ? " + versions.size() + " Versionen");
-                    statusLabel.setForeground(theme.successColor);
+                    setStatusText("Bereit \u2022 " + versions.size() + " Versionen", theme.successColor);
                     updateLaunchButtonState();
                 } else {
-                    statusLabel.setText("Keine Versionen gefunden");
-                    statusLabel.setForeground(theme.errorColor);
+                    setStatusText("Keine Versionen gefunden", theme.errorColor);
                 }
 
                 homePanel.setVersions(versions);
@@ -1306,14 +1365,17 @@ public class MainWindow extends JFrame {
                     if (display.equals("auto")) {
                         display = detectedJavaPath;
                     }
-                    javaLabel.setText(display.replace("\\", "/").substring(Math.max(0, display.length() - 26)));
-                    javaLabel.setForeground(theme.successColor);
+                    String normalized = display.replace("\\", "/");
+                    String shortDisplay = normalized.length() > 26
+                            ? "..." + normalized.substring(normalized.length() - 26)
+                            : normalized;
+                    setJavaStatusText(shortDisplay, theme.successColor);
+                    javaLabel.setToolTipText(normalized);
                     updateLaunchButtonState();
                 });
             } else {
                 SwingUtilities.invokeLater(() -> {
-                    javaLabel.setText("Nicht gefunden");
-                    javaLabel.setForeground(theme.errorColor);
+                    setJavaStatusText("Nicht gefunden", theme.errorColor);
                     updateLaunchButtonState();
                 });
             }
@@ -1390,7 +1452,7 @@ public class MainWindow extends JFrame {
                 launchVersion(loaderVersionId, jp, authMode);
             } catch (Exception e) {
                 NeoKitLogger.error("Failed to prepare loader version", e);
-                statusLabel.setText("Launch failed: " + e.getMessage());
+                setStatusText("Launch failed: " + e.getMessage(), ThemeManager.getCurrentTheme().errorColor);
                 resetLaunchUI();
                 JOptionPane.showMessageDialog(this,
                         "Failed to prepare loader version:\n" + e.getMessage(),
@@ -1480,11 +1542,8 @@ public class MainWindow extends JFrame {
     private void launchVersion(String versionId, String jp, String authMode) {
         ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
         launching = true;
-        statusLabel.setText("Launching " + versionId + "...");
-        statusLabel.setForeground(theme.foreground);
-        progressBar.setVisible(true);
-        progressBar.revalidate();
-        progressBar.repaint();
+        setStatusText("Launching " + versionId + "...", theme.foreground);
+        setProgressVisible(true);
         playButton.setEnabled(false);
         playButton.setText("STARTET...");
         homePanel.setLaunchEnabled(false);
@@ -1499,9 +1558,8 @@ public class MainWindow extends JFrame {
         playButton.setText("SPIELEN");
         updateLaunchButtonState();
         homePanel.setLaunching(false);
-        progressBar.setVisible(false);
-        statusLabel.setForeground(theme.foreground);
-        statusLabel.setText("Bereit");
+        setProgressVisible(false);
+        setStatusText("Bereit", theme.foreground);
     }
 
     private static final class VersionCardRenderer extends JPanel implements ListCellRenderer<Version> {

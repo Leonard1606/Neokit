@@ -178,6 +178,7 @@ public class ModPipeline {
         }
         prepareTarget(targetModsDir);
         ModMeta meta = ModMetaReader.readMeta(file);
+        boolean metadataUnknown = meta == null;
         if (meta == null) {
             meta = new ModMeta();
             String name = file.getFileName().toString().replaceAll("\\.jar$", "");
@@ -188,6 +189,9 @@ public class ModPipeline {
 
         Path globalMods = globalModsDir();
         InstallResult result = checkCompatibility(meta, mcVersion, targetModsDir, globalMods);
+        if (metadataUnknown) {
+            result.addWarning("Mod-Metadaten konnten nicht erkannt werden. Loader und Minecraft-Kompatibilität sind Unknown.");
+        }
         result.getErrors().forEach(e -> NeoKitLogger.warning("Modrinth-Installationshinweis: " + e));
 
         ModRegistry.Entry entry = buildEntry(file, meta, source, primaryUrl);

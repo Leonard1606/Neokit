@@ -87,6 +87,13 @@ public class ModsPanel extends JPanel {
     private Set<String> installedModIds = new HashSet<>();
     private ModrinthSearchResult.Hit selectedMod;
     private javax.swing.Timer debounceTimer;
+    private long searchRequestId;
+
+    private enum CompatibilityState {
+        COMPATIBLE,
+        INCOMPATIBLE,
+        UNKNOWN
+    }
 
     public ModsPanel(ThemeManager.Theme theme, String fontName) {
         this.theme = theme;
@@ -454,15 +461,20 @@ public class ModsPanel extends JPanel {
     private void searchMods() { searchMods(false); }
 
     private void searchMods(boolean append) {
-        if (isLoading) return;
+        long requestId = ++searchRequestId;
         isLoading = true;
         progressBar.setVisible(true);
-        if (!append) { modListPanel.removeAll(); statusLabel.setText("Searching..."); }
+        if (!append) {
+            modListPanel.removeAll();
+            showModState("Searching mods...", "Loading projects from Modrinth.");
+            statusLabel.setText("Searching...");
+        }
         loadMoreBtn.setVisible(false);
 
         ModrinthApi.searchMods(currentQuery, currentLoader, currentVersion, currentCategory, currentSort, PAGE_SIZE, currentOffset)
                 .thenAcceptAsync(result -> {
                     SwingUtilities.invokeLater(() -> {
+                        if (requestId != searchRequestId) return;
                         isLoading = false;
                         progressBar.setVisible(false);
                         if (result.getHits() != null) {
@@ -474,18 +486,25 @@ public class ModsPanel extends JPanel {
                         }
                         int total = allHits.size();
                         int totalHits = result.getTotalHits();
-                        statusLabel.setText(total + " of " + totalHits + " mods" +
-                                (isModInstalled(result) ? "  \u2022  " + countInstalledAmongHits(allHits) + " installed" : ""));
-                        loadMoreBtn.setVisible(total < totalHits);
+                        if (total == 0) {
+                            showModState("No mods found", "Try another search or broaden the filters.");
+                            statusLabel.setText("0 mods");
+                        } else {
+                            statusLabel.setText(total + " of " + totalHits + " mods" +
+                                    (isModInstalled(result) ? "  \u2022  " + countInstalledAmongHits(allHits) + " installed" : ""));
+                        }
+                        loadMoreBtn.setVisible(total > 0 && total < totalHits);
                         modListPanel.revalidate();
                         modListPanel.repaint();
                     });
                 }, javax.swing.SwingUtilities::invokeLater)
                 .exceptionally(ex -> {
                     SwingUtilities.invokeLater(() -> {
+                        if (requestId != searchRequestId) return;
                         isLoading = false;
                         progressBar.setVisible(false);
-                        statusLabel.setText("Error: " + ex.getMessage());
+                        showModState("Search failed", "Check your internet connection and try again.");
+                        statusLabel.setText("Error");
                     });
                     return null;
                 });
@@ -510,6 +529,7 @@ public class ModsPanel extends JPanel {
                 UIScale.border(12, 14, 12, 14)));
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
         row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        row.setFocusable(true);
 
         JLabel iconLabel = new JLabel();
         iconLabel.setPreferredSize(UIScale.dim(40, 40));
@@ -586,6 +606,14 @@ public class ModsPanel extends JPanel {
                 if (descLabel != null) UIFactory.fadeForeground(descLabel, theme.textPrimary, theme.textSecondary);
             }
             @Override public void mouseClicked(MouseEvent e) {
+                selectMod(hit);
+            }
+        });
+        row.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "selectMod");
+        row.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "selectMod");
+        row.getActionMap().put("selectMod", new AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
                 selectMod(hit);
             }
         });
@@ -815,6 +843,26 @@ public class ModsPanel extends JPanel {
         listPanel.repaint();
     }
 
+    private CompatibilityState getCompatibilityState(ModrinthVersion version) {
+        if (version == null) return CompatibilityState.UNKNOWN;
+
+        List<String> loaders = version.getLoaders();
+        List<String> gameVersions = version.getGameVersions();
+        boolean hasLoaderMetadata = loaders != null && !loaders.isEmpty();
+        boolean hasGameMetadata = gameVersions != null && !gameVersions.isEmpty();
+        if (!hasLoaderMetadata || !hasGameMetadata) return CompatibilityState.UNKNOWN;
+
+        if (!currentLoader.isEmpty()
+                && loaders.stream().noneMatch(loader -> loader.equalsIgnoreCase(currentLoader))) {
+            return CompatibilityState.INCOMPATIBLE;
+        }
+        if (!currentVersion.isEmpty()
+                && gameVersions.stream().noneMatch(gameVersion -> gameVersion.equalsIgnoreCase(currentVersion))) {
+            return CompatibilityState.INCOMPATIBLE;
+        }
+        return CompatibilityState.COMPATIBLE;
+    }
+
     private JPanel createVersionRow(ModrinthVersion ver, ModrinthSearchResult.Hit hit, JDialog parentDialog, ThemeManager.Theme dlgTheme) {
         JPanel row = new JPanel(new BorderLayout(10, 0));
         row.setBackground(dlgTheme.cardBackground);
@@ -845,6 +893,28 @@ public class ModsPanel extends JPanel {
 
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         right.setOpaque(false);
+
+        CompatibilityState compatibility = getCompatibilityState(ver);
+        JLabel compatibilityBadge = new JLabel(switch (compatibility) {
+            case COMPATIBLE -> "Compatible";
+            case INCOMPATIBLE -> "Incompatible";
+            case UNKNOWN -> "Unknown";
+        });
+        UIFactory.style(compatibilityBadge, fontName, Font.BOLD, 9);
+        compatibilityBadge.setForeground(switch (compatibility) {
+            case COMPATIBLE -> dlgTheme.successColor;
+            case INCOMPATIBLE -> dlgTheme.errorColor;
+            case UNKNOWN -> dlgTheme.warningColor;
+        });
+        compatibilityBadge.setBorder(BorderFactory.createCompoundBorder(
+                new UIFactory.RoundedBorder(dlgTheme.borderColor, 1, 4),
+                UIScale.border(2, 6, 2, 6)));
+        compatibilityBadge.setToolTipText(switch (compatibility) {
+            case COMPATIBLE -> "Matches the selected loader and Minecraft version.";
+            case INCOMPATIBLE -> "Does not match the selected loader or Minecraft version.";
+            case UNKNOWN -> "Loader or Minecraft version metadata is missing.";
+        });
+        right.add(compatibilityBadge);
 
         if (ver.getFiles() != null && !ver.getFiles().isEmpty()) {
             ModrinthVersion.ModFile primary = ver.getFiles().stream()
@@ -1148,6 +1218,34 @@ public class ModsPanel extends JPanel {
         return bytes + " B";
     }
 
+    private void showModState(String title, String description) {
+        modListPanel.removeAll();
+        JPanel state = new JPanel();
+        state.setLayout(new BoxLayout(state, BoxLayout.Y_AXIS));
+        state.setOpaque(false);
+        state.setAlignmentX(Component.CENTER_ALIGNMENT);
+        state.setBorder(UIScale.border(48, 24, 48, 24));
+
+        JLabel titleLabel = new JLabel(title);
+        UIFactory.style(titleLabel, fontName, Font.BOLD, 16);
+        titleLabel.setForeground(theme.textPrimary);
+        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        state.add(titleLabel);
+
+        if (description != null && !description.isEmpty()) {
+            state.add(Box.createVerticalStrut(UIScale.px(6)));
+            JLabel descriptionLabel = new JLabel(description);
+            UIFactory.style(descriptionLabel, fontName, Font.PLAIN, 12);
+            descriptionLabel.setForeground(theme.textSecondary);
+            descriptionLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+            state.add(descriptionLabel);
+        }
+
+        modListPanel.add(state);
+        modListPanel.revalidate();
+        modListPanel.repaint();
+    }
+
     private void refreshList() {
         modListPanel.removeAll();
         for (ModrinthSearchResult.Hit hit : allHits) {
@@ -1300,13 +1398,20 @@ public class ModsPanel extends JPanel {
         List<String> loaders = meta.getLoaders();
         if (loaders.isEmpty() || loaders.contains(ModMeta.LOADER_UNKNOWN)) return true;
         if ("Global mods/".equals(target)) return true;
+        String lowerTarget = target.toLowerCase(Locale.ROOT);
         String targetLoader = LoaderManager.getLoaderNameFromVersion(target);
         boolean targetIsFabric = FabricManager.isFabricVersion(target, mcDirPath);
         String loader = meta.getPrimaryLoader();
         if (ModMeta.LOADER_FORGE.equals(loader) || ModMeta.LOADER_NEOFORGE.equals(loader)) {
-            return "forge".equals(targetLoader);
+            if (ModMeta.LOADER_NEOFORGE.equals(loader)) {
+                return lowerTarget.contains("-neoforge") || lowerTarget.contains("neoforge");
+            }
+            return "forge".equals(targetLoader) || lowerTarget.contains("-forge");
         }
         if (ModMeta.LOADER_FABRIC.equals(loader) || ModMeta.LOADER_QUILT.equals(loader)) {
+            if (ModMeta.LOADER_QUILT.equals(loader)) {
+                return lowerTarget.contains("-quilt") || lowerTarget.contains("quilt") || targetIsFabric;
+            }
             return targetIsFabric;
         }
         return true;
