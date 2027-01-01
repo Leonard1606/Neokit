@@ -1,8 +1,8 @@
 ﻿# NeoKit Launcher - Build + Installer Script
 # Baut die Shaded-JAR, erzeugt das Icon aus dem Logo-PNG und packt:
 #   1. target\installer\NeoKit Launcher\     -> jpackage App-Image (exe + gebÃ¼ndeltes Java)
-#   2. target\NeoKit-Launcher-1.0.0-portable.zip -> portable Verteilung (entpacken + exe starten)
-#   3. target\installer\NeoKit Launcher-1.0.0.exe -> Windows-Setup-Installer (benÃ¶tigt WiX)
+#   2. target\NeoKit-Launcher-<version>-portable.zip -> portable Verteilung
+#   3. target\installer\NeoKit Launcher-<version>.exe -> Windows-Setup-Installer (benÃ¶tigt WiX)
 param(
     [string]$Logo = "C:\Users\Wincent\Pictures\kitlerlauncher\neokit_laucherlogo.png",
     [switch]$SkipMaven,
@@ -15,9 +15,9 @@ $root   = $PSScriptRoot
 $module = Join-Path $root "minecraft-launcher"
 $target = Join-Path $module "target"
 $resources = Join-Path $module "src\main\resources"
-$jarName   = "minecraft-launcher-1.0.0.jar"
 $appName   = "NeoKit Launcher"
-$appVersion = "1.0.0"
+$appVersion = if ($env:NEOKIT_VERSION) { $env:NEOKIT_VERSION } else { "1.0.0" }
+$jarName   = "minecraft-launcher-$appVersion.jar"
 
 function Get-JPackage {
     $jp = Get-Command jpackage -ErrorAction SilentlyContinue
@@ -144,7 +144,7 @@ if (-not $SkipMaven) {
     }
     Push-Location $module
     try {
-        & mvn "-DskipTests" "-Dmaven.clean.failOnError=false" clean package
+        & mvn "-Drevision=$appVersion" "-DskipTests" "-Dmaven.clean.failOnError=false" clean package
         if ($LASTEXITCODE -ne 0) { throw "Maven-Build fehlgeschlagen (Exit $LASTEXITCODE)" }
     } finally { Pop-Location }
 } else {

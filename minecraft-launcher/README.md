@@ -155,24 +155,23 @@ Unter Linux sind die tatsächlichen Speicherorte die oben genannten XDG-Verzeich
 ### Updates und fehlende Abhängigkeiten
 Der Tab „System Status“ prüft beim Start, ob der neueste GitHub-Commit bzw. das neueste GitHub-Release
 neuer als der installierte Launcher-Build ist, und zeigt fehlende Java-/Linux-Laufzeitabhängigkeiten an.
-Für einen Direktdownload muss ein GitHub-Release mit einem passenden Asset veröffentlicht sein
-(optional mit `<Asset>.sha256` zur Prüfsummenverifikation). Der Launcher lädt dann das für das
-Betriebssystem passende Paket nach `~/.cache/neokit/updates/` (Linux) bzw. `./updates/` (Windows)
-und öffnet es per `xdg-open` bzw. Desktop-Handler.
+Ein Push eines Versions-Tags wie `v1.0.1` startet den Release-Workflow. Er veröffentlicht einen
+Windows-Setup-Installer, ein Debian-Paket und ein portables Linux-AppImage, jeweils mit SHA-256-Prüfsumme.
+Der Update-Button lädt das passende Paket für Betriebssystem und Linux-Distribution nach
+`~/.cache/neokit/updates/` (Linux) bzw. `./updates/` (Windows), prüft die Prüfsumme und öffnet
+anschließend den nativen Installer. Die Installation muss dort noch bestätigt werden.
 
 Unter Linux richtet sich die Asset-Auswahl nach `/etc/os-release`:
-- Arch / Manjaro / EndeavourOS: `.AppImage`, sonst `.jar`
-- Debian / Ubuntu / Mint: `.deb`, `.AppImage`, `.jar`
-- Fedora / RHEL / openSUSE: `.rpm`, `.AppImage`, `.jar`
-- sonstige Distributionen: `.AppImage`, `.deb`, `.rpm`, `.jar`
+- Arch / Manjaro / EndeavourOS: `.AppImage`
+- Debian / Ubuntu / Mint: `.deb`, danach `.AppImage`
+- Fedora / RHEL / openSUSE und sonstige Distributionen: `.AppImage` (ein `.rpm` wird bevorzugt, falls ein Release es enthält)
 
 `xdg-utils` (`xdg-open`) wird zum Öffnen benötigt; schlägt das Öffnen fehl, zeigt der Tab den
-heruntergeladenen Pfad und den passenden Installationsbefehl an (z. B. `sudo apt install <Pfad>`,
-`sudo dnf install <Pfad>` oder `java -jar <Pfad>`). Ist noch kein Release-Asset veröffentlicht,
-bietet „Update instructions“ die passenden Befehle für die Aktualisierung aus dem Quelltext an:
-auf Arch `makepkg -si` im Paketverzeichnis, auf Debian-basierten Systemen
-`git pull && cd minecraft-launcher && bash ./build-linux-packages.sh` gefolgt von
-`sudo apt install ./target/installers/*.deb`. Alternativ öffnet „Open GitHub“ das Repository.
+den heruntergeladenen Pfad und einen Installationshinweis an. Ein AppImage wird als portable
+Anwendung gestartet; es ersetzt keine Installation, die über einen Paketmanager verwaltet wird.
+Ist für die installierte Plattform noch kein Release-Paket verfügbar, zeigt „Update instructions“
+weiterhin den Quelltext-Build und das Repository an. Für den ersten Release-Workflow muss ein neuer
+Versions-Tag größer als die installierte Version veröffentlicht werden.
 
 ### "Java nicht gefunden"
 - Stelle sicher, dass Java 25+ installiert ist

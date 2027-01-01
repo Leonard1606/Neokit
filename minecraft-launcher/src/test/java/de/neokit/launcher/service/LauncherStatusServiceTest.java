@@ -31,6 +31,13 @@ class LauncherStatusServiceTest {
     }
 
     @Test
+    void comparesPublishedReleaseVersionWithInstalledVersion() {
+        assertTrue(LauncherStatusService.isNewerReleaseVersion("v1.0.1", "1.0.0"));
+        assertFalse(LauncherStatusService.isNewerReleaseVersion("v1.0.0", "1.0.0"));
+        assertFalse(LauncherStatusService.isNewerReleaseVersion("v1.0.0", "1.0.1"));
+    }
+
+    @Test
     void prefersAppImageOnArchLinux() {
         assertEquals(List.of(".appimage", ".jar"),
                 LauncherStatusService.preferredExtensions("Linux", "arch"));

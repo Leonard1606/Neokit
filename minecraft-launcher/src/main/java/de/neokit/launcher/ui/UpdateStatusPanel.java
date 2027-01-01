@@ -289,54 +289,43 @@ public final class UpdateStatusPanel extends JPanel {
 
         updateButton.setEnabled(false);
         refreshButton.setEnabled(false);
-        updateStatus.setText("Downloading " + update.assetName() + "... ");
+        updateStatus.setText("Preparing update " + update.assetName() + "...");
         updateStatus.setForeground(theme.subtleText);
 
-        new SwingWorker<UpdateDownload, Void>() {
-            @Override
-            protected UpdateDownload doInBackground() throws Exception {
-                Path downloaded = statusService.downloadUpdate(update);
-                String openError = null;
-                try {
+        InstallerProgressDialog.run(ownerFrame(), "Installing NeoKit update",
+                "Preparing " + update.assetName() + "...", callbacks -> {
+                    Path downloaded = statusService.downloadUpdate(update, callbacks);
+                    callbacks.onStart("Opening the platform installer...");
                     PlatformPaths.openPath(downloaded);
-                } catch (IOException e) {
-                    NeoKitLogger.error("Could not open downloaded NeoKit update", e);
-                    openError = e.getMessage();
-                }
-                return new UpdateDownload(downloaded, openError);
-            }
-
-            @Override
-            protected void done() {
-                refreshButton.setEnabled(true);
-                try {
-                    UpdateDownload result = get();
-                    String hint = manualInstallHint(result.path());
-                    if (result.openError() == null) {
-                        updateStatus.setText("Update downloaded and opened: " + update.assetName()
-                                + (hint.isEmpty() ? "" : " | " + hint));
-                        updateStatus.setForeground(theme.successColor);
+                    return downloaded;
+                }, downloaded -> {
+                    refreshButton.setEnabled(true);
+                    String fileName = downloaded.getFileName().toString();
+                    if (fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".appimage")) {
+                        updateStatus.setText("AppImage launched: " + fileName
+                                + ". It runs separately from any package-managed installation.");
                     } else {
-                        updateStatus.setText("Downloaded " + result.path().getFileName()
-                                + ", but it could not be opened: " + result.openError()
-                                + (hint.isEmpty() ? "" : " | " + hint));
-                        updateStatus.setForeground(theme.warningColor);
-                        updateButton.setEnabled(true);
+                        updateStatus.setText("Installer opened: " + fileName
+                                + ". Confirm the installation in the system installer.");
                     }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    updateStatus.setText("Update download was interrupted.");
-                    updateStatus.setForeground(theme.warningColor);
+                    updateStatus.setForeground(theme.successColor);
+                }, error -> {
+                    refreshButton.setEnabled(true);
                     updateButton.setEnabled(true);
-                } catch (ExecutionException e) {
-                    Throwable cause = e.getCause();
-                    NeoKitLogger.error("Could not download NeoKit update", cause);
-                    updateStatus.setText("Update download failed: " + cause.getMessage());
+                    updateStatus.setText("Update failed: " + error.getMessage());
                     updateStatus.setForeground(theme.errorColor);
+                }, () -> {
+                    refreshButton.setEnabled(true);
                     updateButton.setEnabled(true);
-                }
-            }
-        }.execute();
+                    updateStatus.setText("Update download cancelled.");
+                    updateStatus.setForeground(theme.warningColor);
+                });
+    }
+
+    private Frame ownerFrame() {
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        if (owner instanceof Frame frame) return frame;
+        throw new IllegalStateException("Update status panel is not attached to a frame");
     }
 
     private void showManualUpdateInstructions(LauncherStatusService.UpdateStatus update) {
@@ -384,27 +373,6 @@ public final class UpdateStatusPanel extends JPanel {
                 "sudo apt install ./target/installers/*.deb");
     }
 
-    private static String manualInstallHint(Path file) {
-        if (!PlatformPaths.isLinux()) {
-            return "";
-        }
-        String name = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
-        String path = file.toAbsolutePath().toString();
-        if (name.endsWith(".deb")) {
-            return "Manual install: sudo apt install " + path;
-        }
-        if (name.endsWith(".rpm")) {
-            return "Manual install: sudo dnf install " + path;
-        }
-        if (name.endsWith(".appimage")) {
-            return "Manual start: chmod +x " + path + " && " + path;
-        }
-        if (name.endsWith(".jar")) {
-            return "Manual start: java -jar " + path;
-        }
-        return "";
-    }
-
     private void openGitHub() {
         try {
             PlatformPaths.openUrl("https://github.com/Leonard1606/Neokit");
@@ -420,5 +388,4 @@ public final class UpdateStatusPanel extends JPanel {
             LauncherStatusService.UpdateStatus update,
             String error) {}
 
-    private record UpdateDownload(Path path, String openError) {}
 }

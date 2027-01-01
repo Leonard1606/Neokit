@@ -13,6 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 public final class InstallerProgressDialog {
@@ -85,6 +86,7 @@ public final class InstallerProgressDialog {
         private final JProgressBar progressBar;
         private final JButton cancelButton;
         private final AtomicBoolean cancelled = new AtomicBoolean();
+        private final AtomicLong lastProgressUpdate = new AtomicLong();
 
         private ProgressWindow(Frame owner, String title, String initialStatus) {
             super(owner, title, Dialog.ModalityType.APPLICATION_MODAL);
@@ -141,6 +143,12 @@ public final class InstallerProgressDialog {
         @Override
         public boolean onProgress(long completed, long total, String status) {
             boolean keepGoing = !cancelled.get();
+            long now = System.currentTimeMillis();
+            if ((total <= 0 || completed < total)
+                    && now - lastProgressUpdate.get() < 80) {
+                return keepGoing;
+            }
+            lastProgressUpdate.set(now);
             SwingUtilities.invokeLater(() -> {
                 if (!isDisplayable() || cancelled.get()) return;
                 statusLabel.setText(status);

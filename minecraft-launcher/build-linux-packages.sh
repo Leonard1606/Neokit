@@ -10,7 +10,7 @@ LEGACY_DIST_DIR="$TARGET_DIR/installers/linux"
 RESOURCES_DIR="$MODULE_DIR/src/main/resources"
 APP_NAME="NeoKit Launcher"
 APP_ID="neokit-launcher"
-APP_VERSION="1.0.0"
+APP_VERSION="${NEOKIT_VERSION:-1.0.0}"
 JAR_NAME="minecraft-launcher-${APP_VERSION}.jar"
 
 if [[ "${1:-}" == "--deb-only" ]]; then
@@ -28,7 +28,7 @@ fi
 rm -rf "$WORK_DIR" "$DIST_DIR" "$LEGACY_DIST_DIR"
 
 echo "== Build launcher JAR and tests =="
-mvn -f "$MODULE_DIR/pom.xml" clean package
+mvn -f "$MODULE_DIR/pom.xml" -Drevision="$APP_VERSION" clean package
 
 JAR_PATH="$TARGET_DIR/$JAR_NAME"
 if [[ ! -s "$JAR_PATH" ]]; then
@@ -61,5 +61,42 @@ jpackage --type deb "${JPACKAGE_ARGS[@]}" \
     --linux-package-deps "libxrandr2,libxinerama1,libfontconfig1,libasound2" \
     --linux-shortcut \
     --dest "$DIST_DIR"
+
+APPIMAGETOOL_BIN="$(command -v appimagetool || true)"
+if [[ -n "$APPIMAGETOOL_BIN" ]]; then
+    echo "== Build portable AppImage with a bundled Java runtime =="
+    APP_IMAGE_DEST="$WORK_DIR/app-image"
+    jpackage --type app-image "${JPACKAGE_ARGS[@]}" --dest "$APP_IMAGE_DEST"
+
+    APP_DIR="$WORK_DIR/AppDir"
+    mkdir -p "$APP_DIR"
+    cp -a "$APP_IMAGE_DEST/$APP_NAME" "$APP_DIR/"
+    cp "$RESOURCES_DIR/icon.png" "$APP_DIR/neokit-launcher.png"
+    APP_LAUNCHER="$(find "$APP_DIR/$APP_NAME/bin" -maxdepth 1 -type f -executable -print -quit)"
+    if [[ -z "$APP_LAUNCHER" ]]; then
+        echo "Could not find the jpackage launcher executable." >&2
+        exit 1
+    fi
+    APP_LAUNCHER_RELATIVE="${APP_LAUNCHER#"$APP_DIR"/}"
+    cat > "$APP_DIR/AppRun" <<EOF
+#!/bin/sh
+HERE="\$(dirname "\$(readlink -f "\$0")")"
+exec "\$HERE/$APP_LAUNCHER_RELATIVE" "\$@"
+EOF
+    chmod +x "$APP_DIR/AppRun"
+    cat > "$APP_DIR/neokit-launcher.desktop" <<'EOF'
+[Desktop Entry]
+Name=NeoKit Launcher
+Exec=AppRun
+Icon=neokit-launcher
+Type=Application
+Categories=Game;
+Terminal=false
+EOF
+    APPIMAGE_PATH="$DIST_DIR/NeoKit-${APP_VERSION}-x86_64.AppImage"
+    APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL_BIN" "$APP_DIR" "$APPIMAGE_PATH"
+else
+    echo "appimagetool not found; skipping AppImage (Debian package is still available)."
+fi
 
 echo "Linux packages created in: $DIST_DIR"

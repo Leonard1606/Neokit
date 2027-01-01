@@ -7,6 +7,7 @@ import de.neokit.launcher.utils.PlatformPaths;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -14,6 +15,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.jar.Manifest;
 
 public final class LauncherStatusService {
@@ -73,8 +77,12 @@ public final class LauncherStatusService {
                 Instant releaseTime = publishedAt == null ? null : Instant.parse(publishedAt);
                 ReleaseAsset asset = findReleaseAsset(release);
                 if (releaseTime != null) {
+                    String buildVersion = readBuildVersion();
+                    boolean comparableVersions = compareReleaseVersions(tag, buildVersion).isPresent();
                     return new UpdateStatus(
-                            releaseTime.isAfter(buildTime),
+                            comparableVersions
+                                    ? isNewerReleaseVersion(tag, buildVersion)
+                                    : releaseTime.isAfter(buildTime),
                             "",
                             releaseTime,
                             buildTime,
@@ -128,11 +136,47 @@ public final class LauncherStatusService {
         return latestCommitTime.isAfter(buildTime);
     }
 
+    static boolean isNewerReleaseVersion(String releaseTag, String buildVersion) {
+        return compareReleaseVersions(releaseTag, buildVersion)
+                .map(comparison -> comparison > 0)
+                .orElse(false);
+    }
+
+    private static java.util.Optional<Integer> compareReleaseVersions(String releaseTag, String buildVersion) {
+        String release = releaseTag == null ? "" : releaseTag.trim().replaceFirst("^[vV]", "");
+        String current = buildVersion == null ? "" : buildVersion.trim().replaceFirst("^[vV]", "");
+        if (!release.matches("\\d+(\\.\\d+)*") || !current.matches("\\d+(\\.\\d+)*")) {
+            return java.util.Optional.empty();
+        }
+
+        try {
+            String[] releaseParts = release.split("\\.");
+            String[] currentParts = current.split("\\.");
+            for (int i = 0; i < Math.max(releaseParts.length, currentParts.length); i++) {
+                int releasePart = i < releaseParts.length ? Integer.parseInt(releaseParts[i]) : 0;
+                int currentPart = i < currentParts.length ? Integer.parseInt(currentParts[i]) : 0;
+                if (releasePart != currentPart) {
+                    return java.util.Optional.of(Integer.compare(releasePart, currentPart));
+                }
+            }
+            return java.util.Optional.of(0);
+        } catch (NumberFormatException e) {
+            return java.util.Optional.empty();
+        }
+    }
+
     public Path downloadUpdate(UpdateStatus update) throws IOException, InterruptedException {
+        return downloadUpdate(update, InstallerCallbacks.NONE);
+    }
+
+    public Path downloadUpdate(UpdateStatus update, InstallerCallbacks callbacks)
+            throws IOException, InterruptedException {
         if (update == null || update.assetUrl().isBlank()) {
             throw new IOException("This update does not provide a downloadable installer.");
         }
 
+        callbacks.checkCancelled();
+        callbacks.onStart("Connecting to GitHub...");
         HttpRequest request = HttpRequest.newBuilder(URI.create(update.assetUrl()))
                 .timeout(Duration.ofMinutes(10))
                 .header("Accept", "application/octet-stream")
@@ -142,18 +186,51 @@ public final class LauncherStatusService {
         Path updateDirectory = PlatformPaths.getCacheDirectory("updates");
         Files.createDirectories(updateDirectory);
         String fileName = Path.of(update.assetName()).getFileName().toString();
-        Path destination = updateDirectory.resolve(fileName);
-        HttpResponse<Path> download = HTTP_CLIENT.send(
-                request, HttpResponse.BodyHandlers.ofFile(destination));
-
-        if (download.statusCode() < 200 || download.statusCode() >= 300) {
-            Files.deleteIfExists(destination);
-            throw new IOException("Update download returned HTTP " + download.statusCode() + ".");
+        if (fileName.isBlank()) {
+            throw new IOException("GitHub provided an invalid update package name.");
         }
-        Path file = download.body();
-        verifySha256(file, update.sha256Url());
-        makeExecutableOnLinux(file);
-        return file;
+        Path destination = updateDirectory.resolve(fileName);
+        Path stagedFile = destination.resolveSibling(destination.getFileName() + ".part");
+        boolean installed = false;
+        try {
+            HttpResponse<InputStream> download = HTTP_CLIENT.send(
+                    request, HttpResponse.BodyHandlers.ofInputStream());
+            try (InputStream input = download.body()) {
+                if (download.statusCode() < 200 || download.statusCode() >= 300) {
+                    throw new IOException("Update download returned HTTP " + download.statusCode() + ".");
+                }
+                long total = download.headers().firstValueAsLong("Content-Length").orElse(0);
+                long received = 0;
+                callbacks.onStart("Downloading " + update.assetName() + "...");
+                try (OutputStream output = Files.newOutputStream(stagedFile,
+                        StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
+                    byte[] buffer = new byte[8192];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) {
+                        callbacks.checkCancelled();
+                        output.write(buffer, 0, count);
+                        received += count;
+                        if (!callbacks.onProgress(received, total, "Downloading " + update.assetName() + "...")) {
+                            callbacks.checkCancelled();
+                            throw new CancellationException("Update download cancelled.");
+                        }
+                    }
+                }
+            }
+
+            callbacks.checkCancelled();
+            callbacks.onStart("Verifying update package...");
+            verifySha256(stagedFile, update.sha256Url());
+            callbacks.checkCancelled();
+            makeExecutableOnLinux(stagedFile);
+            Files.move(stagedFile, destination, StandardCopyOption.REPLACE_EXISTING);
+            installed = true;
+            return destination;
+        } finally {
+            if (!installed) {
+                Files.deleteIfExists(stagedFile);
+            }
+        }
     }
 
     private static void makeExecutableOnLinux(Path file) {
@@ -322,6 +399,19 @@ public final class LauncherStatusService {
             } catch (RuntimeException e) {
                 throw new IOException("Launcher build timestamp is invalid.", e);
             }
+        }
+    }
+
+    private static String readBuildVersion() throws IOException {
+        try (InputStream manifestStream = LauncherStatusService.class.getResourceAsStream("/META-INF/MANIFEST.MF")) {
+            if (manifestStream == null) {
+                throw new IOException("Launcher build metadata is missing.");
+            }
+            String version = new Manifest(manifestStream).getMainAttributes().getValue("Launcher-Version");
+            if (version == null || version.isBlank()) {
+                throw new IOException("Launcher version metadata is missing.");
+            }
+            return version;
         }
     }
 

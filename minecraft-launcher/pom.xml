@@ -6,13 +6,14 @@
 
     <groupId>de.NeoKit</groupId>
     <artifactId>minecraft-launcher</artifactId>
-    <version>1.0.0</version>
+    <version>${revision}</version>
     <packaging>jar</packaging>
 
     <name>NeoKit Launcher</name>
     <description>A modern Minecraft launcher with Modrinth integration</description>
 
     <properties>
+        <revision>1.0.0</revision>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
