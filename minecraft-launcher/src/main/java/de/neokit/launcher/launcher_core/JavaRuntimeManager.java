@@ -107,7 +107,8 @@ public final class JavaRuntimeManager {
 
     private static int heuristicJavaMajor(String versionId) {
         String id = versionId == null ? "" : versionId.toLowerCase();
-        if (id.endsWith("-forge") || id.endsWith("-optifine") || id.endsWith("-fabric") || id.endsWith("-quilt")) {
+        if (id.endsWith("-forge") || id.endsWith("-neoforge") || id.endsWith("-optifine")
+                || id.endsWith("-fabric") || id.endsWith("-quilt")) {
             int idx = id.lastIndexOf('-');
             if (idx > 0) id = id.substring(0, idx);
         }

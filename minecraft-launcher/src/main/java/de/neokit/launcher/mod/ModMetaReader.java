@@ -138,6 +138,17 @@ public class ModMetaReader {
         return null;
     }
 
+    private static String sideValue(JsonElement value) {
+        if (value == null || value.isJsonNull()) return "";
+        if (value.isJsonPrimitive()) {
+            if (value.getAsJsonPrimitive().isBoolean()) {
+                return value.getAsBoolean() ? "required" : "unsupported";
+            }
+            return value.getAsString();
+        }
+        return "";
+    }
+
     private static ModMeta parseFabric(String json) {
         try {
             JsonObject root = JsonParser.parseString(json).getAsJsonObject();
@@ -148,6 +159,23 @@ public class ModMetaReader {
             meta.setVersion(root.has("version") ? root.get("version").getAsString() : "");
             meta.setDescription(root.has("description") ? root.get("description").getAsString() : "");
             meta.addLoader(ModMeta.LOADER_FABRIC);
+
+            if (root.has("environment")) {
+                JsonElement environment = root.get("environment");
+                if (environment.isJsonPrimitive()) {
+                    String side = environment.getAsString();
+                    if ("client".equalsIgnoreCase(side) || "*".equals(side)) meta.setClientSide("required");
+                    if ("server".equalsIgnoreCase(side) || "*".equals(side)) meta.setServerSide("required");
+                    if ("*".equals(side)) {
+                        meta.setClientSide("required");
+                        meta.setServerSide("required");
+                    }
+                } else if (environment.isJsonObject()) {
+                    JsonObject env = environment.getAsJsonObject();
+                    if (env.has("client")) meta.setClientSide(sideValue(env.get("client")));
+                    if (env.has("server")) meta.setServerSide(sideValue(env.get("server")));
+                }
+            }
 
             JsonObject depends = root.has("depends") ? root.getAsJsonObject("depends") : null;
             if (depends != null) {
@@ -194,6 +222,18 @@ public class ModMetaReader {
             }
             meta.addLoader(ModMeta.LOADER_QUILT);
             meta.addLoader(ModMeta.LOADER_FABRIC);
+
+            if (loader.has("metadata")) {
+                JsonObject md = loader.getAsJsonObject("metadata");
+                if (md.has("environment")) {
+                    JsonElement environment = md.get("environment");
+                    if (environment.isJsonObject()) {
+                        JsonObject env = environment.getAsJsonObject();
+                        if (env.has("client")) meta.setClientSide(sideValue(env.get("client")));
+                        if (env.has("server")) meta.setServerSide(sideValue(env.get("server")));
+                    }
+                }
+            }
 
             JsonObject depends = loader.has("depends") ? loader.getAsJsonObject("depends") : null;
             if (depends != null) {
@@ -259,6 +299,9 @@ public class ModMetaReader {
         if (ModMeta.LOADER_NEOFORGE.equals(loader)) {
             meta.addLoader(ModMeta.LOADER_FORGE);
         }
+        String side = first.getOrDefault("side", "").toLowerCase(Locale.ROOT);
+        if ("client".equals(side) || "both".equals(side)) meta.setClientSide("required");
+        if ("server".equals(side) || "both".equals(side)) meta.setServerSide("required");
 
         for (List<Map<String, String>> depList : parsed.deps.values()) {
             for (Map<String, String> dep : depList) {
@@ -329,7 +372,7 @@ public class ModMetaReader {
             int eq = line.indexOf('=');
             if (eq < 0) continue;
             String key = line.substring(0, eq).trim();
-            String value = line.substring(eq + 1).trim();
+            String value = stripTomlComment(line.substring(eq + 1)).trim();
             value = unquoteToml(value);
 
             if (currentDependency != null) {
@@ -337,7 +380,9 @@ public class ModMetaReader {
                     currentDependency.put(key, value);
                 }
             } else if ("mods".equals(section)) {
-                if (!result.mods.isEmpty() && ("modId".equals(key) || "version".equals(key) || "displayName".equals(key) || "description".equals(key))) {
+                if (!result.mods.isEmpty()
+                        && ("modId".equals(key) || "version".equals(key) || "displayName".equals(key)
+                        || "description".equals(key) || "side".equals(key))) {
                     result.mods.get(result.mods.size() - 1).put(key, value);
                 }
             }
@@ -350,12 +395,43 @@ public class ModMetaReader {
             char c0 = value.charAt(0);
             char c1 = value.charAt(value.length() - 1);
             if ((c0 == '"' && c1 == '"') || (c0 == '\'' && c1 == '\'')) {
-                value = value.substring(1, value.length() - 1);
+                String inner = value.substring(1, value.length() - 1);
+                if (c0 == '"') {
+                    inner = inner.replace("\\\"", "\"")
+                            .replace("\\\\", "\\")
+                            .replace("\\n", "\n")
+                            .replace("\\t", "\t");
+                }
+                value = inner;
             }
         }
-        int comment = value.indexOf(" #");
-        if (comment >= 0 && !value.startsWith("\"")) {
-            value = value.substring(0, comment);
+        return value.trim();
+    }
+
+    private static String stripTomlComment(String value) {
+        if (value == null) return "";
+        boolean inSingle = false;
+        boolean inDouble = false;
+        boolean escaped = false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (inDouble) {
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    inDouble = false;
+                }
+            } else if (inSingle) {
+                if (c == '\'') inSingle = false;
+            } else if (c == '"') {
+                inDouble = true;
+            } else if (c == '\'') {
+                inSingle = true;
+            } else if (c == '#') {
+                return value.substring(0, i).trim();
+            }
         }
         return value.trim();
     }

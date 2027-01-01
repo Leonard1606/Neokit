@@ -79,14 +79,24 @@ public class ModrinthApi {
 
                 HttpResponse<String> res = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
                 if (res.statusCode() == 200) {
-                    return GSON.fromJson(res.body(), ModrinthSearchResult.class);
+                    ModrinthSearchResult result = GSON.fromJson(res.body(), ModrinthSearchResult.class);
+                    if (result == null) {
+                        result = new ModrinthSearchResult();
+                    }
+                    return result;
                 } else {
-                    NeoKitLogger.warning("Modrinth search failed: HTTP " + res.statusCode() + " body=" + res.body().substring(0, Math.min(200, res.body().length())));
-                    return new ModrinthSearchResult();
+                    String detail = res.body().substring(0, Math.min(200, res.body().length()));
+                    NeoKitLogger.warning("Modrinth search failed: HTTP " + res.statusCode() + " body=" + detail);
+                    ModrinthSearchResult result = new ModrinthSearchResult();
+                    result.setStatusCode(res.statusCode());
+                    result.setErrorMessage("Modrinth returned HTTP " + res.statusCode());
+                    return result;
                 }
             } catch (Exception e) {
                 NeoKitLogger.error("Modrinth search error", e);
-                return new ModrinthSearchResult();
+                ModrinthSearchResult result = new ModrinthSearchResult();
+                result.setErrorMessage("Network request failed: " + e.getMessage());
+                return result;
             }
         });
     }

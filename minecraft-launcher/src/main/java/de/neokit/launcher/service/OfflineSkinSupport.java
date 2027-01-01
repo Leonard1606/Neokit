@@ -165,13 +165,13 @@ public final class OfflineSkinSupport {
         if (matcher.find()) {
             try {
                 if (Integer.parseInt(matcher.group(1)) <= 13) {
-                    return List.of("forge", "fabric", "quilt");
+                    return List.of("forge", "neoforge", "fabric", "quilt");
                 }
             } catch (NumberFormatException ignored) {
                 // Fall through to the modern loader preference.
             }
         }
-        return List.of("fabric", "quilt", "forge");
+        return List.of("fabric", "quilt", "forge", "neoforge");
     }
 
     private static Path localSkinFile(SkinPreset preset) throws IOException {

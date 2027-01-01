@@ -477,6 +477,15 @@ public class ModsPanel extends JPanel {
                         if (requestId != searchRequestId) return;
                         isLoading = false;
                         progressBar.setVisible(false);
+                        if (result.hasError()) {
+                            showModState("Search failed",
+                                    result.getErrorMessage() != null ? result.getErrorMessage()
+                                            : "Check your internet connection and try again.");
+                            statusLabel.setText("Error");
+                            modListPanel.revalidate();
+                            modListPanel.repaint();
+                            return;
+                        }
                         if (result.getHits() != null) {
                             allHits.addAll(result.getHits());
                             for (ModrinthSearchResult.Hit hit : result.getHits()) {
@@ -697,6 +706,19 @@ public class ModsPanel extends JPanel {
         dlLabel.setForeground(theme.textSecondary);
         metaRow.add(dlLabel);
 
+        if (hit.getClientSide() != null || hit.getServerSide() != null) {
+            String side = getSideLabel(hit.getClientSide(), hit.getServerSide());
+            if (!side.isEmpty()) {
+                JLabel sideBadge = new JLabel(side);
+                UIFactory.style(sideBadge, fontName, Font.BOLD, 9);
+                sideBadge.setForeground(theme.textSecondary);
+                sideBadge.setBorder(BorderFactory.createCompoundBorder(
+                        new UIFactory.RoundedBorder(theme.borderColor, 1, 3),
+                        UIScale.border(1, 5, 1, 5)));
+                metaRow.add(sideBadge);
+            }
+        }
+
         textArea.add(Box.createVerticalStrut(UIScale.px(2)));
         textArea.add(metaRow);
         detail.add(textArea, BorderLayout.CENTER);
@@ -915,6 +937,22 @@ public class ModsPanel extends JPanel {
             case UNKNOWN -> "Loader or Minecraft version metadata is missing.";
         });
         right.add(compatibilityBadge);
+
+        List<ModrinthVersion.Dependency> dependencies = ver.getDependencies();
+        long requiredDependencies = dependencies == null ? 0 :
+                dependencies.stream()
+                        .filter(dependency -> "required".equalsIgnoreCase(dependency.getDependencyType()))
+                        .count();
+        if (requiredDependencies > 0) {
+            JLabel dependencyBadge = new JLabel(requiredDependencies + " required");
+            UIFactory.style(dependencyBadge, fontName, Font.BOLD, 9);
+            dependencyBadge.setForeground(dlgTheme.warningColor);
+            dependencyBadge.setBorder(BorderFactory.createCompoundBorder(
+                    new UIFactory.RoundedBorder(dlgTheme.warningColor, 1, 4),
+                    UIScale.border(2, 6, 2, 6)));
+            dependencyBadge.setToolTipText("This release declares required Modrinth dependencies.");
+            right.add(dependencyBadge);
+        }
 
         if (ver.getFiles() != null && !ver.getFiles().isEmpty()) {
             ModrinthVersion.ModFile primary = ver.getFiles().stream()
@@ -1210,6 +1248,17 @@ public class ModsPanel extends JPanel {
         }, javax.swing.SwingUtilities::invokeLater);
 
         progressDialog.setVisible(true);
+    }
+
+    private static String getSideLabel(String clientSide, String serverSide) {
+        boolean client = "required".equalsIgnoreCase(clientSide)
+                || "optional".equalsIgnoreCase(clientSide);
+        boolean server = "required".equalsIgnoreCase(serverSide)
+                || "optional".equalsIgnoreCase(serverSide);
+        if (client && server) return "Client + Server";
+        if (client) return "Client";
+        if (server) return "Server";
+        return "";
     }
 
     private String formatBytes(long bytes) {

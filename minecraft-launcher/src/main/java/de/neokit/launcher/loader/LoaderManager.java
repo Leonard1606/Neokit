@@ -727,7 +727,7 @@ public final class LoaderManager {
     public static String getLoaderNameFromVersion(String versionId) {
         if (versionId == null) return null;
         String lower = versionId.toLowerCase();
-        for (String loader : List.of("fabric", "quilt", "forge")) {
+        for (String loader : List.of("fabric", "quilt", "forge", "neoforge")) {
             if (lower.endsWith("-" + loader)) return loader;
         }
         return null;
@@ -747,7 +747,8 @@ public final class LoaderManager {
                 JsonObject root = JsonParser.parseString(Files.readString(json)).getAsJsonObject();
                 if (root.has("mainClass")) {
                     String mc = root.get("mainClass").getAsString().toLowerCase();
-                    if (mc.contains("fabric") || mc.contains("quilt") || mc.contains("modlauncher") || mc.contains("forge")) {
+                    if (mc.contains("fabric") || mc.contains("quilt") || mc.contains("neoforge")
+                            || mc.contains("modlauncher") || mc.contains("forge")) {
                         return true;
                     }
                 }

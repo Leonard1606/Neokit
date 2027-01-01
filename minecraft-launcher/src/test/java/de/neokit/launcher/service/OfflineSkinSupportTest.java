@@ -46,15 +46,15 @@ class OfflineSkinSupportTest {
 
     @Test
     void prefersForgeForLegacyVersionsThatDoNotSupportFabric() {
-        assertEquals(List.of("forge", "fabric", "quilt"),
+        assertEquals(List.of("forge", "neoforge", "fabric", "quilt"),
                 OfflineSkinSupport.preferredLoaderOrder("1.8.9"));
     }
 
     @Test
     void prefersFabricForModernAndSnapshotVersions() {
-        assertEquals(List.of("fabric", "quilt", "forge"),
+        assertEquals(List.of("fabric", "quilt", "forge", "neoforge"),
                 OfflineSkinSupport.preferredLoaderOrder("26.4.1"));
-        assertEquals(List.of("fabric", "quilt", "forge"),
+        assertEquals(List.of("fabric", "quilt", "forge", "neoforge"),
                 OfflineSkinSupport.preferredLoaderOrder("24w10a"));
     }
 

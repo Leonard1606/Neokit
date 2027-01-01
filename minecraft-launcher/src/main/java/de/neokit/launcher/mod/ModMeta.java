@@ -18,6 +18,8 @@ public class ModMeta {
     private final List<String> loaders = new ArrayList<>();
     private String minecraftVersionRange = "";
     private String description = "";
+    private String clientSide = "";
+    private String serverSide = "";
     private final List<String> requiredMods = new ArrayList<>();
     private final List<String> optionalMods = new ArrayList<>();
     private final List<String> incompatibleWith = new ArrayList<>();
@@ -61,6 +63,25 @@ public class ModMeta {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description == null ? "" : description; }
+
+    public String getClientSide() { return clientSide; }
+    public void setClientSide(String clientSide) {
+        this.clientSide = normalizeSide(clientSide);
+    }
+
+    public String getServerSide() { return serverSide; }
+    public void setServerSide(String serverSide) {
+        this.serverSide = normalizeSide(serverSide);
+    }
+
+    private static String normalizeSide(String side) {
+        if (side == null) return "";
+        String normalized = side.trim().toLowerCase(java.util.Locale.ROOT);
+        return switch (normalized) {
+            case "required", "optional", "unsupported" -> normalized;
+            default -> "";
+        };
+    }
 
     public List<String> getRequiredMods() { return requiredMods; }
     public List<String> getOptionalMods() { return optionalMods; }

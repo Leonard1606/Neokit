@@ -95,6 +95,36 @@ class ModMetaReaderTest {
     }
 
     @Test
+    void readsFabricSideMetadata() throws Exception {
+        Path jar = makeJar("side.jar", "fabric.mod.json",
+                "{\"schemaVersion\":1,\"id\":\"side_mod\",\"version\":\"1.0.0\",\"name\":\"Side Mod\"," +
+                "\"environment\":{\"client\":\"optional\",\"server\":\"unsupported\"}}");
+        ModMeta meta = ModMetaReader.readMeta(jar);
+        assertNotNull(meta);
+        assertEquals("optional", meta.getClientSide());
+        assertEquals("unsupported", meta.getServerSide());
+    }
+
+    @Test
+    void readsForgeSideAndInlineTomlComment() throws Exception {
+        String toml = "modLoader=\"javafml\" # loader comment\n" +
+                "loaderVersion=\"[38,)\"\n\n" +
+                "[[mods]]\n" +
+                "modId=\"commentedmod\"\n" +
+                "version=\"1.0.0\"\n" +
+                "displayName=\"Commented \\\"Mod\\\"\"\n" +
+                "description=\"A test # value\" # description comment\n" +
+                "side=\"CLIENT\"\n";
+        Path jar = makeJar("commented.jar", "META-INF/mods.toml", toml);
+        ModMeta meta = ModMetaReader.readMeta(jar);
+        assertNotNull(meta);
+        assertEquals("Commented \"Mod\"", meta.getName());
+        assertEquals("A test # value", meta.getDescription());
+        assertEquals("required", meta.getClientSide());
+        assertEquals("", meta.getServerSide());
+    }
+
+    @Test
     void versionRangeMatching() {
         assertTrue(ModMetaReader.isVersionInRange("1.20.1", "[1.20.1]"));
         assertFalse(ModMetaReader.isVersionInRange("1.20.2", "[1.20.1]"));
