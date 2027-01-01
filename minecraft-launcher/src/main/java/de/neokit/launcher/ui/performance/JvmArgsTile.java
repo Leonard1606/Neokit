@@ -20,7 +20,6 @@ public class JvmArgsTile extends PerfTile {
         WrapText titleText = new WrapText("Additional JVM Arguments");
         UIFactory.style(titleText, tt.fontName, Font.BOLD, 12);
         titleText.setForeground(tt.text);
-        titleText.setMaxLines(1);
         addContent(titleText);
         addStrut(4);
 

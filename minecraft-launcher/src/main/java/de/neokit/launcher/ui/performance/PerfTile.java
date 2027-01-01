@@ -50,6 +50,26 @@ public abstract class PerfTile extends JPanel implements HfwLayout {
         if (c instanceof HfwLayout hfw) {
             return Math.max(1, hfw.getPreferredHeight(width));
         }
+        if (c instanceof Container container && container.getLayout() instanceof BorderLayout bl) {
+            Insets in = container.getInsets();
+            int inner = Math.max(1, width - in.left - in.right);
+            int side = 0;
+            for (Component child : container.getComponents()) {
+                Object constraint = bl.getConstraints(child);
+                if (BorderLayout.WEST.equals(constraint) || BorderLayout.EAST.equals(constraint)) {
+                    side += child.getPreferredSize().width + bl.getHgap();
+                }
+            }
+            int maxH = 0;
+            for (Component child : container.getComponents()) {
+                Object constraint = bl.getConstraints(child);
+                int childWidth = BorderLayout.CENTER.equals(constraint)
+                        ? Math.max(1, inner - side)
+                        : inner;
+                maxH = Math.max(maxH, heightOf(child, childWidth));
+            }
+            return Math.max(1, in.top + in.bottom + maxH + bl.getVgap() * 2);
+        }
         return Math.max(1, c.getPreferredSize().height);
     }
 

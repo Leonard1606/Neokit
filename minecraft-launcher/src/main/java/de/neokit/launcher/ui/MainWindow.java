@@ -3,11 +3,8 @@ package de.neokit.launcher.ui;
 import de.neokit.launcher.config.ConfigManager;
 import de.neokit.launcher.launcher_core.GameLauncher;
 import de.neokit.launcher.launcher_core.JavaDetector;
-import de.neokit.launcher.loader.InstalledLoader;
 import de.neokit.launcher.loader.LoaderManager;
 import de.neokit.launcher.loader.LoaderType;
-import de.neokit.launcher.optifine.OptifineManager;
-import de.neokit.launcher.ui.DesignSystem;
 import de.neokit.launcher.ui.auth.AuthDialog;
 import de.neokit.launcher.ui.auth.AuthManager;
 import de.neokit.launcher.ui.home.HomePanel;
@@ -21,14 +18,12 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import java.awt.event.WindowEvent;
 import java.awt.*;
 import java.awt.event.AWTEventListener;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.RoundRectangle2D;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -166,9 +161,9 @@ public class MainWindow extends JFrame {
         contentLayeredPane = new JLayeredPane();
         contentContainer.setBounds(0, 0, 1, 1);
         contentLayeredPane.add(contentContainer, JLayeredPane.DEFAULT_LAYER);
-        contentLayeredPane.addComponentListener(new java.awt.event.ComponentAdapter() {
+        contentLayeredPane.addComponentListener(new ComponentAdapter() {
             @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
+            public void componentResized(ComponentEvent e) {
                 Dimension size = contentLayeredPane.getSize();
                 contentContainer.setBounds(0, 0, size.width, size.height);
             }
@@ -192,13 +187,13 @@ public class MainWindow extends JFrame {
         JPanel sidebar = new JPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
         sidebar.setBackground(theme.sidebarBackground);
-        sidebar.setPreferredSize(UIScale.dim(UIScale.px(SIDEBAR_WIDTH), 0));
+        sidebar.setPreferredSize(UIScale.dim(SIDEBAR_WIDTH, 0));
         sidebar.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, theme.borderColor));
 
         JPanel logoPanel = new JPanel(new BorderLayout(UIScale.px(12), 0));
         logoPanel.setBackground(theme.sidebarBackground);
         logoPanel.setBorder(UIScale.border(18, 18, 16, 18));
-        logoPanel.setMaximumSize(UIScale.dim(UIScale.px(SIDEBAR_WIDTH), 76));
+        logoPanel.setMaximumSize(UIScale.dim(SIDEBAR_WIDTH, 76));
         JLabel logo = new JLabel(IconGenerator.getIcon(IconGenerator.Icon.LOGO, UIScale.px(26), theme.accentColor));
         logoPanel.add(logo, BorderLayout.WEST);
 
@@ -267,8 +262,8 @@ public class MainWindow extends JFrame {
             };
             itemWrapper.setBackground(active ? theme.sidebarActive : theme.sidebarBackground);
             itemWrapper.setOpaque(false);
-            itemWrapper.setMaximumSize(UIScale.dim(UIScale.px(SIDEBAR_WIDTH - 16), 44));
-            itemWrapper.setPreferredSize(UIScale.dim(UIScale.px(SIDEBAR_WIDTH - 16), 44));
+            itemWrapper.setMaximumSize(UIScale.dim(SIDEBAR_WIDTH - 16, 44));
+            itemWrapper.setPreferredSize(UIScale.dim(SIDEBAR_WIDTH - 16, 44));
             itemWrapper.setAlignmentX(Component.CENTER_ALIGNMENT);
             itemWrapper.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
@@ -468,24 +463,20 @@ public class MainWindow extends JFrame {
             @Override
             public void mousePressed(MouseEvent e) {
                 int idx = versionList.locationToIndex(e.getPoint());
-                if (idx >= 0 && e.getButton() == MouseEvent.BUTTON3) {
+                if (idx < 0) return;
+                Rectangle cell = versionList.getCellBounds(idx, idx);
+                if (cell == null || !cell.contains(e.getPoint())) return;
+
+                if (e.getButton() == MouseEvent.BUTTON3) {
                     versionList.setSelectedIndex(idx);
                     Version v = versionListModel.getElementAt(idx);
                     if (v != null && v.isCustom()) {
                         showVersionContextMenu(e, v);
                     }
+                    return;
                 }
-            }
-        });
 
-        versionList.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mousePressed(MouseEvent e) {
                 if (e.getButton() != MouseEvent.BUTTON1) return;
-                int idx = versionList.locationToIndex(e.getPoint());
-                if (idx < 0) return;
-                Rectangle cell = versionList.getCellBounds(idx, idx);
-                if (cell == null || !cell.contains(e.getPoint())) return;
                 Rectangle b = versionCardRenderer != null ? versionCardRenderer.getPlayButtonBounds() : null;
                 if (b == null || b.width <= 0) return;
                 if (b.contains(e.getX() - cell.x, e.getY() - cell.y)) {
@@ -493,6 +484,7 @@ public class MainWindow extends JFrame {
                     if (v != null) {
                         selectedVersion = v;
                         ConfigManager.setLastVersion(v.getId());
+                        updateLaunchButtonState();
                         onLaunchClicked();
                     }
                 }
@@ -503,9 +495,9 @@ public class MainWindow extends JFrame {
         UIFactory.styleScrollPane(contentScroll, theme);
         contentScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 
-        contentScroll.addComponentListener(new java.awt.event.ComponentAdapter() {
+        contentScroll.addComponentListener(new ComponentAdapter() {
             @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
+            public void componentResized(ComponentEvent e) {
                 recalculateCardWidth();
             }
         });
@@ -607,10 +599,10 @@ public class MainWindow extends JFrame {
         titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(titleLabel);
 
-        JLabel subtitleLabel = new JLabel("Add a modded, legacy, or custom Minecraft version");
+        WrapText subtitleLabel = new WrapText("Add a modded, legacy, or custom Minecraft version");
         UIFactory.style(subtitleLabel, fontName, Font.PLAIN, 12);
         subtitleLabel.setForeground(theme.subtleText);
-        subtitleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        subtitleLabel.setWrapToParentWidth(true);
         panel.add(subtitleLabel);
         panel.add(Box.createVerticalStrut(UIScale.px(16)));
 
@@ -793,6 +785,7 @@ public class MainWindow extends JFrame {
 
         btnPanel.add(cancelBtn);
         btnPanel.add(importBtn);
+        UIScale.setScaledMaxHeight(btnPanel, 40);
         panel.add(btnPanel);
 
         dialog.setContentPane(panel);
@@ -824,9 +817,9 @@ public class MainWindow extends JFrame {
         }
 
         JDialog dialog = new JDialog(this, "Install Mod Loader", true);
-        dialog.setSize(UIScale.dim(430, 460));
+        dialog.setSize(UIScale.dim(480, 480));
+        dialog.setMinimumSize(UIScale.dim(360, 360));
         dialog.setLocationRelativeTo(this);
-        dialog.setResizable(false);
         ThemeManager.applyTheme(dialog);
 
         JPanel panel = new JPanel();
@@ -841,10 +834,10 @@ public class MainWindow extends JFrame {
         panel.add(title);
         panel.add(Box.createVerticalStrut(UIScale.px(6)));
 
-        JLabel sub = new JLabel("Choose a loader and a Minecraft version to install it for:");
+        WrapText sub = new WrapText("Choose a loader and a Minecraft version to install it for:");
         UIFactory.style(sub, fontName, Font.PLAIN, 11);
         sub.setForeground(theme.subtleText);
-        sub.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sub.setWrapToParentWidth(true);
         panel.add(sub);
         panel.add(Box.createVerticalStrut(UIScale.px(14)));
 
@@ -882,9 +875,9 @@ public class MainWindow extends JFrame {
         panel.add(scroll);
         panel.add(Box.createVerticalStrut(UIScale.px(10)));
 
-        JLabel hintLabel = new JLabel(" ");
+        WrapText hintLabel = new WrapText(" ");
         UIFactory.style(hintLabel, fontName, Font.PLAIN, 11);
-        hintLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        hintLabel.setWrapToParentWidth(true);
         panel.add(hintLabel);
         panel.add(Box.createVerticalStrut(UIScale.px(10)));
 
@@ -917,7 +910,7 @@ public class MainWindow extends JFrame {
                     case FORGE -> null;
                 };
                 if (min != null && !versionAtLeast(version, min)) {
-                    message = type.getDisplayName() + " unterst\u00fctzt " + version + " nicht (fr\u00fchestens ab " + min + "). \u2013 Nutze Forge f\u00fcr diese Version.";
+                    message = type.getDisplayName() + " unterst?tzt " + version + " nicht (fr?hestens ab " + min + "). ? Nutze Forge f\u00fcr diese Version.";
                     color = theme.warningColor;
                     ok = false;
                 }
@@ -933,8 +926,10 @@ public class MainWindow extends JFrame {
 
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         btnPanel.setOpaque(false);
+        btnPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnPanel.add(cancelBtn);
         btnPanel.add(installBtn);
+        UIScale.setScaledMaxHeight(btnPanel, 36);
         panel.add(btnPanel);
 
         dialog.setContentPane(panel);
@@ -943,8 +938,8 @@ public class MainWindow extends JFrame {
 
     private static boolean versionAtLeast(String version, String minVersion) {
         try {
-            String[] a = version.split("[.-]");
-            String[] b = minVersion.split("[.-]");
+            String[] a = version.split("[.\\-]");
+            String[] b = minVersion.split("[.\\-]");
             int n = Math.max(a.length, b.length);
             for (int i = 0; i < n; i++) {
                 int av = i < a.length && a[i].matches("\\d+") ? Integer.parseInt(a[i]) : 0;
@@ -965,17 +960,18 @@ public class MainWindow extends JFrame {
 
         JDialog dialog = new JDialog(this, "Installing " + display + " Loader...", true);
         dialog.setSize(UIScale.dim(430, 180));
+        dialog.setMinimumSize(UIScale.dim(320, 150));
         dialog.setLocationRelativeTo(this);
-        dialog.setResizable(false);
         ThemeManager.applyTheme(dialog);
 
         JPanel panel = new JPanel(new BorderLayout(0, 14));
         panel.setBackground(theme.background);
         panel.setBorder(UIScale.border(20, 20, 20, 20));
 
-        JLabel title = new JLabel("Installing " + display + " Loader for \"" + baseVersion + "\"");
+        WrapText title = new WrapText("Installing " + display + " Loader for \"" + baseVersion + "\"");
         UIFactory.style(title, fontName, Font.BOLD, 13);
         title.setForeground(theme.foreground);
+        title.setWrapToParentWidth(true);
         panel.add(title, BorderLayout.NORTH);
 
         JProgressBar bar = new JProgressBar();
@@ -984,9 +980,10 @@ public class MainWindow extends JFrame {
         UIFactory.style(bar, fontName, Font.PLAIN, 11);
         panel.add(bar, BorderLayout.CENTER);
 
-        JLabel sub = new JLabel("Fetching loader files for " + baseVersion + "...");
+        WrapText sub = new WrapText("Fetching loader files for " + baseVersion + "...");
         UIFactory.style(sub, fontName, Font.PLAIN, 11);
         sub.setForeground(theme.subtleText);
+        sub.setWrapToParentWidth(true);
         panel.add(sub, BorderLayout.SOUTH);
 
         dialog.setContentPane(panel);
@@ -1017,7 +1014,7 @@ public class MainWindow extends JFrame {
                         "Failed to install " + display + " for \"" + baseVersion + "\".\nCheck the launcher log for details.",
                         "Error", JOptionPane.ERROR_MESSAGE);
             }
-        }, javax.swing.SwingUtilities::invokeLater);
+        }, SwingUtilities::invokeLater);
 
         dialog.setVisible(true);
     }
@@ -1073,9 +1070,9 @@ public class MainWindow extends JFrame {
         list.setSelectionBackground(theme.accentColor);
         list.setSelectionForeground(Color.WHITE);
         list.setVisibleRowCount(Math.min(items.length, 10));
-        list.addMouseListener(new java.awt.event.MouseAdapter() {
+        list.addMouseListener(new MouseAdapter() {
             @Override
-            public void mouseClicked(java.awt.event.MouseEvent e) {
+            public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2) {
                     btn[0] = true;
                     dlg.dispose();
@@ -1128,11 +1125,16 @@ public class MainWindow extends JFrame {
         statusLabel = new JLabel("Bereit");
         UIFactory.style(statusLabel, fontName, Font.PLAIN, 12);
         statusLabel.setForeground(theme.subtleText);
-        statusLabel.setBorder(UIScale.border(0, 24, 0, 20));
 
-        javaLabel = new JLabel("Java: Wird geprüft...");
+        javaLabel = new JLabel("Java: Wird gepr?ft...");
         UIFactory.style(javaLabel, fontName, Font.PLAIN, 12);
         javaLabel.setForeground(theme.subtleText);
+
+        JPanel leftStatusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        leftStatusPanel.setOpaque(false);
+        leftStatusPanel.setBorder(UIScale.border(0, 24, 0, 12));
+        leftStatusPanel.add(statusLabel);
+        leftStatusPanel.add(javaLabel);
 
         progressBar = new JProgressBar();
         progressBar.setVisible(false);
@@ -1153,12 +1155,14 @@ public class MainWindow extends JFrame {
         JButton signInBtn = UIFactory.createAccentButton("Anmelden", theme, fontName);
         UIFactory.style(signInBtn, fontName, Font.BOLD, 12);
         signInBtn.setBorder(UIScale.border(8, 18, 8, 18));
+        signInBtn.setName("auth-signin");
         signInBtn.addActionListener(e -> {
             new AuthDialog(MainWindow.this).setVisible(true);
             updateUserLabel();
         });
 
         logoutButton = UIFactory.createSecondaryButton("Abmelden", theme, fontName);
+        logoutButton.setName("auth-logout");
         UIFactory.style(logoutButton, fontName, Font.PLAIN, 12);
         logoutButton.setBorder(BorderFactory.createCompoundBorder(
                 new UIFactory.RoundedBorder(theme.borderColor, 1, DesignSystem.Radii.BUTTON_RADIUS),
@@ -1216,7 +1220,7 @@ public class MainWindow extends JFrame {
         rightSide.add(profileBtn);
         rightSide.add(playButton);
 
-        glassPanel.add(statusLabel, BorderLayout.WEST);
+        glassPanel.add(leftStatusPanel, BorderLayout.WEST);
         glassPanel.add(progressPanel, BorderLayout.CENTER);
         glassPanel.add(rightSide, BorderLayout.EAST);
 
@@ -1234,25 +1238,26 @@ public class MainWindow extends JFrame {
             userLabel.setIcon(IconGenerator.getIcon(IconGenerator.Icon.USER, UIScale.px(14), theme.foreground));
             userLabel.setForeground(theme.foreground);
             logoutButton.setVisible(true);
-            for (Component c : ((JPanel) logoutButton.getParent()).getComponents()) {
-                if (c != logoutButton && c instanceof JButton btn && btn.getText() != null && (btn.getText().equals("Authenticate") || btn.getText().equals("Anmelden"))) {
-                    btn.setVisible(false);
-                    break;
-                }
-            }
+            setAuthButtonVisible("auth-signin", false);
         } else {
             userLabel.setText("Nicht angemeldet");
             userLabel.setIcon(null);
             userLabel.setForeground(theme.subtleText);
             logoutButton.setVisible(false);
-            for (Component c : ((JPanel) logoutButton.getParent()).getComponents()) {
-                if (c != logoutButton && c instanceof JButton btn && btn.getText() != null && (btn.getText().equals("Authenticate") || btn.getText().equals("Anmelden"))) {
-                    btn.setVisible(true);
-                    break;
-                }
-            }
+            setAuthButtonVisible("auth-signin", true);
         }
         homePanel.updateUser();
+    }
+
+    private void setAuthButtonVisible(String name, boolean visible) {
+        Container parent = logoutButton != null ? logoutButton.getParent() : null;
+        if (!(parent instanceof JPanel panel)) return;
+        for (Component c : panel.getComponents()) {
+            if (c instanceof JButton btn && name.equals(btn.getName())) {
+                btn.setVisible(visible);
+                break;
+            }
+        }
     }
 
     private void loadVersions() {
@@ -1297,7 +1302,7 @@ public class MainWindow extends JFrame {
                 progressBar.repaint();
 
                 if (!versions.isEmpty()) {
-                    statusLabel.setText("Bereit \u00B7 " + versions.size() + " Versionen");
+                    statusLabel.setText("Bereit ? " + versions.size() + " Versionen");
                     statusLabel.setForeground(theme.successColor);
                     updateLaunchButtonState();
                 } else {
@@ -1415,7 +1420,7 @@ public class MainWindow extends JFrame {
         }
 
         int choice = JOptionPane.showConfirmDialog(this,
-                "Loader \"" + loader + "\" ist nicht installiert \u2013 Installiere jetzt\u2026",
+                "Loader \"" + loader + "\" ist nicht installiert ? Installiere jetzt?",
                 "Loader nicht installiert",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.QUESTION_MESSAGE);
@@ -1433,17 +1438,18 @@ public class MainWindow extends JFrame {
 
         JDialog dialog = new JDialog(this, "Installing " + loader + " Loader...", true);
         dialog.setSize(UIScale.dim(430, 180));
+        dialog.setMinimumSize(UIScale.dim(320, 150));
         dialog.setLocationRelativeTo(this);
-        dialog.setResizable(false);
         ThemeManager.applyTheme(dialog);
 
         JPanel panel = new JPanel(new BorderLayout(0, 14));
         panel.setBackground(theme.background);
         panel.setBorder(UIScale.border(20, 20, 20, 20));
 
-        JLabel title = new JLabel("Installing " + loader + " for Minecraft " + mcVersion);
+        WrapText title = new WrapText("Installing " + loader + " for Minecraft " + mcVersion);
         UIFactory.style(title, fontName, Font.BOLD, 13);
         title.setForeground(theme.foreground);
+        title.setWrapToParentWidth(true);
         panel.add(title, BorderLayout.NORTH);
 
         JProgressBar bar = new JProgressBar();
@@ -1452,9 +1458,10 @@ public class MainWindow extends JFrame {
         UIFactory.style(bar, fontName, Font.PLAIN, 11);
         panel.add(bar, BorderLayout.CENTER);
 
-        JLabel sub = new JLabel("Downloading loader files into ./loaders/" + loader + "/ ...");
+        WrapText sub = new WrapText("Downloading loader files into ./loaders/" + loader + "/ ...");
         UIFactory.style(sub, fontName, Font.PLAIN, 11);
         sub.setForeground(theme.subtleText);
+        sub.setWrapToParentWidth(true);
         panel.add(sub, BorderLayout.SOUTH);
 
         dialog.setContentPane(panel);
@@ -1485,7 +1492,7 @@ public class MainWindow extends JFrame {
                                 "Failed to install \"" + loader + "\" for Minecraft " + mcVersion + ".\nCheck the launcher log for details.",
                                 "Loader Installation Failed", JOptionPane.ERROR_MESSAGE);
                     }
-                }, javax.swing.SwingUtilities::invokeLater);
+                }, SwingUtilities::invokeLater);
 
         dialog.setVisible(true);
     }

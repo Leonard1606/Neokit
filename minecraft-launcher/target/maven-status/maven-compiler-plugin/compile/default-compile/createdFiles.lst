@@ -78,7 +78,6 @@ de\neokit\launcher\ui\BrowserChooser$1.class
 de\neokit\launcher\ui\performance\ToggleSwitch$1.class
 de\neokit\launcher\ui\UIFactory$ModernComboBoxUI.class
 de\neokit\launcher\version_manager\VersionManifest.class
-de\neokit\launcher\ui\MainWindow$13.class
 de\neokit\launcher\service\ModrinthService.class
 de\neokit\launcher\ui\home\HomePanel$QuickPlaySkeleton.class
 de\neokit\launcher\ui\MainWindow$11.class
@@ -128,6 +127,7 @@ de\neokit\launcher\ui\SkinPreset$ModelType.class
 de\neokit\launcher\ui\auth\MicrosoftAuthProvider$DeviceCodeResult.class
 de\neokit\launcher\ui\NeoKitButton$1.class
 de\neokit\launcher\service\ConfigService.class
+de\neokit\launcher\ui\SkinsPanel$8.class
 de\neokit\launcher\launcher_core\GpuDetector$SystemInfo.class
 de\neokit\launcher\loader\InstalledLoader.class
 de\neokit\launcher\utils\FileUtils.class

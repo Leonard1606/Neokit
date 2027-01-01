@@ -24,12 +24,14 @@ public final class UIScale {
 
     private static double dpiScale = 1.0;
     private static double windowScale = 1.0;
+    private static double lastRescaleScale = 1.0;
     private static final List<Runnable> LISTENERS = new ArrayList<>();
 
     private UIScale() {}
 
     static {
         recomputeDpiScale();
+        lastRescaleScale = getScaleFactor();
     }
 
     private static void recomputeDpiScale() {
@@ -74,7 +76,7 @@ public final class UIScale {
     public static void updateScale(int windowWidth) {
         double designPx = DESIGN_WIDTH * dpiScale;
         double raw = windowWidth > 0 ? windowWidth / designPx : 1.0;
-        raw = Math.max(MIN_SCALE, Math.min(MAX_SCALE, raw));
+        raw = Math.clamp(raw, MIN_SCALE, MAX_SCALE);
         if (Math.abs(raw - windowScale) < 0.001) return;
         windowScale = raw;
         for (Runnable r : LISTENERS) {
@@ -133,18 +135,19 @@ public final class UIScale {
         }
     }
 
-    private static void rescaleBorder(JComponent jc) {
-        if (jc.getBorder() == null) return;
-        if (jc.getBorder() instanceof ScaledBorder sb) {
+    private static void rescaleBorder(javax.swing.border.Border border) {
+        if (border instanceof ScaledBorder sb) {
             sb.rescale();
-        } else if (jc.getBorder() instanceof javax.swing.border.CompoundBorder cb) {
-            if (cb.getInsideBorder() instanceof ScaledBorder ib) ib.rescale();
-            if (cb.getOutsideBorder() instanceof ScaledBorder ob) ob.rescale();
+        } else if (border instanceof javax.swing.border.CompoundBorder cb) {
+            rescaleBorder(cb.getInsideBorder());
+            rescaleBorder(cb.getOutsideBorder());
+        } else if (border instanceof javax.swing.border.TitledBorder tb && tb.getBorder() != null) {
+            rescaleBorder(tb.getBorder());
         }
     }
 
     public static Font font(String family, int style, int baseSize) {
-        String fam = family != null && !family.isEmpty() ? family : "Segoe UI";
+        String fam = family != null && !family.isEmpty() ? family : DesignSystem.getSystemFontName();
         return new Font(fam, style, px(baseSize));
     }
 
@@ -178,15 +181,26 @@ public final class UIScale {
         rescaleTree(root, false);
     }
 
-    public static void rescaleTree(Component root, boolean includeLayout) {
+    public static void rescaleTree(Component root, @SuppressWarnings("unused") boolean includeLayout) {
+        // includeLayout is kept for API compatibility; layout is handled by callers after rescaling.
+        double previousScale = lastRescaleScale > 0 ? lastRescaleScale : getScaleFactor();
+        rescaleTreeImpl(root, previousScale);
+        lastRescaleScale = getScaleFactor();
+    }
+
+    private static void rescaleTreeImpl(Component root, double previousScale) {
         if (root instanceof JComponent jc) {
             Object sizeProp = jc.getClientProperty(KEY_SIZE);
             if (sizeProp instanceof Integer baseSize) {
                 int style = jc.getClientProperty(KEY_STYLE) instanceof Integer s ? s : Font.PLAIN;
                 String fam = jc.getClientProperty(KEY_FAMILY) instanceof String f ? f : null;
                 jc.setFont(font(fam, style, baseSize));
+            } else if (jc.getFont() != null && previousScale > 0) {
+                Font f = jc.getFont();
+                int baseSize = Math.max(1, (int) Math.round(f.getSize2D() / previousScale));
+                style(jc, f.getFamily(), f.getStyle(), baseSize);
             }
-            rescaleBorder(jc);
+            rescaleBorder(jc.getBorder());
             Object maxH = jc.getClientProperty(KEY_MAX_H);
             if (maxH instanceof Integer mi) {
                 jc.setMaximumSize(dimMax(mi));
@@ -202,7 +216,7 @@ public final class UIScale {
         }
         if (root instanceof Container c) {
             for (Component child : c.getComponents()) {
-                rescaleTree(child, includeLayout);
+                rescaleTreeImpl(child, previousScale);
             }
         }
     }

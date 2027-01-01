@@ -19,7 +19,7 @@ public final class UpdateStatusPanel extends JPanel {
     private final ThemeManager.Theme theme;
     private final String fontName;
     private final LauncherStatusService statusService = new LauncherStatusService();
-    private final JLabel updateStatus = new JLabel("Checking GitHub for updates...");
+    private final WrapText updateStatus = new WrapText("Checking GitHub for updates...");
     private final JPanel dependencyList = new JPanel();
     private final JButton refreshButton;
     private final JButton updateButton;
@@ -40,17 +40,18 @@ public final class UpdateStatusPanel extends JPanel {
         content.setBackground(theme.background);
         content.setBorder(UIScale.border(28, 32, 28, 32));
 
-        JLabel title = UIFactory.label("Updates & System Status", fontName, Font.BOLD, 26);
+        WrapText title = new WrapText("Updates & System Status");
+        UIFactory.style(title, fontName, Font.BOLD, 26);
         title.setForeground(theme.titleColor);
-        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+        title.setWrapToParentWidth(true);
         content.add(title);
         content.add(Box.createVerticalStrut(UIScale.px(8)));
 
-        JLabel subtitle = UIFactory.label(
-                "Check for newer GitHub commits and missing launcher dependencies.",
-                fontName, Font.PLAIN, 13);
+        WrapText subtitle = new WrapText(
+                "Check for newer GitHub commits and missing launcher dependencies.");
+        UIFactory.style(subtitle, fontName, Font.PLAIN, 13);
         subtitle.setForeground(theme.subtleText);
-        subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        subtitle.setWrapToParentWidth(true);
         content.add(subtitle);
         content.add(Box.createVerticalStrut(UIScale.px(24)));
 
@@ -62,8 +63,9 @@ public final class UpdateStatusPanel extends JPanel {
         updateText.setLayout(new BoxLayout(updateText, BoxLayout.Y_AXIS));
         JLabel updateTitle = UIFactory.label("GitHub update", fontName, Font.BOLD, 15);
         updateTitle.setForeground(theme.titleColor);
-        updateStatus.setFont(UIFactory.font(fontName, Font.PLAIN, 12));
+        UIFactory.style(updateStatus, fontName, Font.PLAIN, 12);
         updateStatus.setForeground(theme.subtleText);
+        updateStatus.setWrapToParentWidth(true);
         updateText.add(updateTitle);
         updateText.add(Box.createVerticalStrut(UIScale.px(6)));
         updateText.add(updateStatus);
@@ -201,10 +203,12 @@ public final class UpdateStatusPanel extends JPanel {
         nameLabel.setForeground(theme.foreground);
         row.add(nameLabel, BorderLayout.WEST);
 
-        JLabel detailLabel = UIFactory.label(detail, fontName, Font.PLAIN, 11);
+        WrapText detailLabel = new WrapText(detail);
+        UIFactory.style(detailLabel, fontName, Font.PLAIN, 11);
         detailLabel.setForeground(available == null
                 ? theme.subtleText
                 : available ? theme.successColor : theme.errorColor);
+        detailLabel.setWrapToParentWidth(true);
         row.add(detailLabel, BorderLayout.CENTER);
 
         if (available != null) {
@@ -340,17 +344,27 @@ public final class UpdateStatusPanel extends JPanel {
                 : !update.latestCommit().isBlank()
                         ? "commit " + update.latestCommit().substring(0, Math.min(7, update.latestCommit().length()))
                         : "";
-        StringBuilder message = new StringBuilder("<html><body style='width: 480px;'>"
-                + "No downloadable package is published for a GitHub Release on this system yet.<br><br>"
+        StringBuilder message = new StringBuilder(
+                "No downloadable package is published for a GitHub Release on this system yet.\n\n"
                 + "To install the latest version" + (versionLabel.isEmpty() ? "" : " (" + versionLabel + ")")
-                + ", update from source:<br>");
+                + ", update from source:\n");
         for (String command : manualUpdateCommands()) {
-            message.append("<code>").append(command.replace("&", "&amp;").replace("<", "&lt;"))
-                    .append("</code><br>");
+            message.append("  ").append(command).append('\n');
         }
-        message.append("<br>Or check the GitHub releases page for a new package.</body></html>");
+        message.append("\nOr check the GitHub releases page for a new package.");
 
-        int choice = JOptionPane.showConfirmDialog(this, message.toString(),
+        JTextArea instructions = new JTextArea(message.toString());
+        instructions.setEditable(false);
+        instructions.setLineWrap(true);
+        instructions.setWrapStyleWord(true);
+        instructions.setOpaque(false);
+        UIFactory.style(instructions, fontName, Font.PLAIN, 12);
+        JScrollPane instructionsScroll = new JScrollPane(instructions);
+        instructionsScroll.setBorder(null);
+        instructionsScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        instructionsScroll.setPreferredSize(UIScale.dim(560, 220));
+
+        int choice = JOptionPane.showConfirmDialog(this, instructionsScroll,
                 "Update NeoKit", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
         if (choice == JOptionPane.YES_OPTION) {
             openGitHub();

@@ -25,7 +25,6 @@ public class MetricTile extends PerfTile {
         WrapText titleText = new WrapText(title);
         UIFactory.style(titleText, tt.fontName, Font.BOLD, 12);
         titleText.setForeground(tt.text);
-        titleText.setMaxLines(1);
         titleText.setToolTipText(title);
         headRow.add(titleText, BorderLayout.CENTER);
 

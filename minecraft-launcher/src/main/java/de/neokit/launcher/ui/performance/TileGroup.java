@@ -49,11 +49,10 @@ public class TileGroup extends JPanel implements HfwLayout {
         WrapText titleLabel = new WrapText(title);
         UIFactory.style(titleLabel, tt.fontName, Font.BOLD, 14);
         titleLabel.setForeground(tt.text);
-        titleLabel.setMaxLines(1);
         titleLabel.setToolTipText(title);
         titleRow.add(titleLabel);
 
-        header.add(titleRow, BorderLayout.WEST);
+        header.add(titleRow, BorderLayout.CENTER);
         add(header, BorderLayout.NORTH);
 
         content = new JPanel() {

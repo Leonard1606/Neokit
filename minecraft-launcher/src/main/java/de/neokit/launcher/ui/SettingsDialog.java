@@ -40,7 +40,7 @@ public class SettingsDialog extends JDialog {
     private JComboBox<String> maxRamBox, minRamBox;
     private JTextField usernameField;
     private JCheckBox offlineSkinCheckBox;
-    private JLabel authStatusLabel;
+    private WrapText authStatusLabel;
     private JButton msLoginBtn;
     private final JPanel[] tabPanels;
     private int activeTabIndex = 0;
@@ -88,7 +88,7 @@ public class SettingsDialog extends JDialog {
         JPanel sidebar = new JPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
         sidebar.setBackground(theme.sidebarBackground);
-        sidebar.setPreferredSize(UIScale.dim(UIScale.px(SIDEBAR_WIDTH), 0));
+        sidebar.setPreferredSize(UIScale.dim(SIDEBAR_WIDTH, 0));
         sidebar.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, theme.borderColor));
 
         JLabel sidebarTitle = new JLabel("Settings");
@@ -123,8 +123,8 @@ public class SettingsDialog extends JDialog {
                 }
             };
             tabBtn.setBackground(i == 0 ? theme.sidebarActive : theme.sidebarBackground);
-            tabBtn.setMaximumSize(UIScale.dim(UIScale.px(SIDEBAR_WIDTH), 48));
-            tabBtn.setPreferredSize(UIScale.dim(UIScale.px(SIDEBAR_WIDTH), 48));
+            tabBtn.setMaximumSize(UIScale.dim(SIDEBAR_WIDTH, 48));
+            tabBtn.setPreferredSize(UIScale.dim(SIDEBAR_WIDTH, 48));
             tabBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
             tabBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             tabBtn.setBorder(UIScale.border(0, 16, 0, 16));
@@ -284,12 +284,6 @@ public class SettingsDialog extends JDialog {
         panel.add(createFieldRow("Theme", "Application color theme", theme, boldFont, smallFont, () -> {
             themeComboBox = new JComboBox<>(ThemeManager.getThemeNames());
             UIFactory.styleComboBox(themeComboBox, theme, fontName);
-            themeComboBox.addActionListener(_ -> {
-                String selected = (String) themeComboBox.getSelectedItem();
-                if (selected != null) {
-                    ThemeManager.applyTheme(parentFrame);
-                }
-            });
             return themeComboBox;
         }));
 
@@ -374,10 +368,10 @@ public class SettingsDialog extends JDialog {
             return offlineSkinCheckBox;
         }));
 
-        authStatusLabel = new JLabel(" ");
+        authStatusLabel = new WrapText(" ");
         authStatusLabel.setFont(smallFont.deriveFont(Font.ITALIC));
         authStatusLabel.setForeground(theme.subtleText);
-        authStatusLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        authStatusLabel.setWrapToParentWidth(true);
         authStatusLabel.setBorder(UIScale.border(12, 16, 0, 16));
         panel.add(authStatusLabel);
 
@@ -389,14 +383,13 @@ public class SettingsDialog extends JDialog {
         panel.add(msLoginBtn);
         panel.add(Box.createVerticalStrut(UIScale.px(12)));
 
-        JLabel helpLabel = new JLabel("<html><body style='width: 420px; padding: 12px; background: " + colorToHex(theme.panelBackground) + "; border: 1px solid " + colorToHex(theme.borderColor) + "; border-radius: 6px;'>" +
-            "<b>Offline mode:</b> Play singleplayer with any username.<br>" +
-            "<b>Demo mode:</b> Try Minecraft for free (limited).<br>" +
-            "<b>Online mode:</b> Sign in with your Microsoft account for multiplayer and skins." +
-            "</body></html>");
+        WrapText helpLabel = new WrapText(
+            "Offline mode: Play singleplayer with any username.\n"
+            + "Demo mode: Try Minecraft for free (limited).\n"
+            + "Online mode: Sign in with your Microsoft account for multiplayer and skins.");
         helpLabel.setFont(smallFont);
         helpLabel.setForeground(theme.foreground);
-        helpLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        helpLabel.setWrapToParentWidth(true);
         helpLabel.setBorder(UIScale.border(16, 16, 0, 16));
         panel.add(helpLabel);
 
@@ -600,16 +593,15 @@ public class SettingsDialog extends JDialog {
 
         panel.add(Box.createVerticalStrut(UIScale.px(24)));
 
-        JLabel descLabel = new JLabel("<html><body style='width: 460px; color: " + colorToHex(theme.foreground) + ";'>" +
-            "A modern Minecraft launcher with Modrinth integration.<br>" +
-            "Browse, install, and manage mods directly from Modrinth.<br>" +
-            "Supports multiple versions, offline/demo/online auth, and custom Java paths.<br><br>" +
-            "Built with: Java 25, Swing (Nimbus), Gson, Log4j2, HttpClient<br>" +
-            "Modrinth API v2 integration."
-            + "</body></html>");
+        WrapText descLabel = new WrapText(
+            "A modern Minecraft launcher with Modrinth integration.\n"
+            + "Browse, install, and manage mods directly from Modrinth.\n"
+            + "Supports multiple versions, offline/demo/online auth, and custom Java paths.\n\n"
+            + "Built with: Java 25, Swing (Nimbus), Gson, Log4j2, HttpClient\n"
+            + "Modrinth API v2 integration.");
         descLabel.setFont(uiFont);
         descLabel.setForeground(theme.foreground);
-        descLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        descLabel.setWrapToParentWidth(true);
         panel.add(descLabel);
 
         panel.add(Box.createVerticalGlue());
@@ -637,14 +629,13 @@ public class SettingsDialog extends JDialog {
         panel.add(sectionTitle);
         panel.add(Box.createVerticalStrut(UIScale.px(6)));
 
-        JLabel desc = new JLabel("<html><body style='width: 500px;'>" +
-                "Loaders let you run mods (Fabric, Quilt, Forge).<br>" +
-                "Select an active loader – the launcher installs it automatically on launch if missing.<br>" +
-                "Installed loaders are stored offline in ./loaders/ and work without internet." +
-                "</body></html>");
+        WrapText desc = new WrapText(
+                "Loaders let you run mods (Fabric, Quilt, Forge).\n"
+                + "Select an active loader – the launcher installs it automatically on launch if missing.\n"
+                + "Installed loaders are stored offline in ./loaders/ and work without internet.");
         UIFactory.style(desc, fontName, Font.PLAIN, 13);
         desc.setForeground(theme.subtleText);
-        desc.setAlignmentX(Component.LEFT_ALIGNMENT);
+        desc.setWrapToParentWidth(true);
         panel.add(desc);
         panel.add(Box.createVerticalStrut(UIScale.px(28)));
 
@@ -771,9 +762,9 @@ public class SettingsDialog extends JDialog {
                     emptyCard.getBorder(),
                     UIScale.border(16, 20, 16, 20)));
             emptyCard.setAlignmentX(Component.LEFT_ALIGNMENT);
-            emptyCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, UIScale.px(80)));
+            emptyCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
 
-            JLabel empty = new JLabel("No loaders installed yet.");
+            WrapText empty = new WrapText("No loaders installed yet.");
             UIFactory.style(empty, fontName, Font.PLAIN, 14);
             empty.setForeground(theme.subtleText);
             empty.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -799,23 +790,25 @@ public class SettingsDialog extends JDialog {
         row.setBorder(BorderFactory.createCompoundBorder(
                 new UIFactory.RoundedBorder(theme.borderColor, 1, DesignSystem.Radii.CARD_RADIUS),
                 UIScale.border(14, 16, 14, 16)));
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, UIScale.px(88)));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JPanel info = new JPanel();
         info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
         info.setOpaque(false);
 
-        JLabel nameLabel = new JLabel(loader.getLoaderName() + " " + loader.getVersion() + " - Minecraft " + loader.getMcVersion());
+        WrapText nameLabel = new WrapText(loader.getLoaderName() + " " + loader.getVersion() + " - Minecraft " + loader.getMcVersion());
         UIFactory.style(nameLabel, fontName, Font.BOLD, 14);
         nameLabel.setForeground(theme.foreground);
+        nameLabel.setWrapToParentWidth(true);
         info.add(nameLabel);
         info.add(Box.createVerticalStrut(UIScale.px(8)));
 
         String status = valid ? "OK - offline-ready" : "Beschädigt - Neu installieren erforderlich";
-        JLabel statusLabel = new JLabel(status);
+        WrapText statusLabel = new WrapText(status);
         UIFactory.style(statusLabel, fontName, Font.PLAIN, 12);
         statusLabel.setForeground(valid ? theme.successColor : theme.warningColor);
+        statusLabel.setWrapToParentWidth(true);
         info.add(statusLabel);
 
         row.add(info, BorderLayout.CENTER);
@@ -845,17 +838,18 @@ public class SettingsDialog extends JDialog {
                                            String fontName, Font uiFont, Font boldFont, Font smallFont) {
         JDialog dialog = new JDialog(this, "Installing " + loader + " Loader...", true);
         dialog.setSize(UIScale.dim(430, 170));
+        dialog.setMinimumSize(UIScale.dim(320, 140));
         dialog.setLocationRelativeTo(this);
-        dialog.setResizable(false);
         ThemeManager.applyTheme(dialog);
 
         JPanel panel = new JPanel(new BorderLayout(0, 14));
         panel.setBackground(theme.background);
         panel.setBorder(UIScale.border(20, 20, 20, 20));
 
-        JLabel title = new JLabel("Installing " + loader + " for Minecraft " + mcVersion);
+        WrapText title = new WrapText("Installing " + loader + " for Minecraft " + mcVersion);
         UIFactory.style(title, fontName, Font.BOLD, 13);
         title.setForeground(theme.foreground);
+        title.setWrapToParentWidth(true);
         panel.add(title, BorderLayout.NORTH);
 
         JProgressBar bar = new JProgressBar();
@@ -892,10 +886,6 @@ public class SettingsDialog extends JDialog {
                 }, SwingUtilities::invokeLater);
 
         dialog.setVisible(true);
-    }
-
-    private String colorToHex(Color c) {
-        return String.format("#%02x%02x%02x", c.getRed(), c.getGreen(), c.getBlue());
     }
 
     private JPanel createFieldRow(String label, String description, ThemeManager.Theme theme,
@@ -950,8 +940,11 @@ public class SettingsDialog extends JDialog {
     }
 
     private void updateAuthStatus() {
+        if (authStatusLabel == null || authModeComboBox == null) {
+            return;
+        }
         String mode = (String) authModeComboBox.getSelectedItem();
-        String username = usernameField.getText();
+        String username = usernameField != null ? usernameField.getText() : "";
         ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
 
         String status;
@@ -1003,16 +996,23 @@ public class SettingsDialog extends JDialog {
         CompletableFuture<MicrosoftAuthProvider.AuthResult> future = AuthManager.loginMicrosoft(
                 status -> SwingUtilities.invokeLater(() -> authStatusLabel.setText(status)));
 
-        future.thenAcceptAsync(result -> SwingUtilities.invokeLater(() -> {
+        future.whenComplete((result, err) -> SwingUtilities.invokeLater(() -> {
             msLoginBtn.setEnabled(true);
             msLoginBtn.setText("Login with Microsoft");
-            if (result.success) {
+            if (err != null) {
+                NeoKitLogger.error("Microsoft login failed unexpectedly", err);
+                authStatusLabel.setText(toUserMessage(err.getMessage()));
+                authStatusLabel.setForeground(ThemeManager.getCurrentTheme().errorColor);
+                return;
+            }
+            if (result != null && result.success) {
                 authStatusLabel.setText("Login successful: " + result.username);
                 authStatusLabel.setForeground(ThemeManager.getCurrentTheme().successColor);
                 usernameField.setText(result.username);
                 authModeComboBox.setSelectedItem("online");
             } else {
-                authStatusLabel.setText(toUserMessage(result.error));
+                String message = result == null ? "Login failed. Please try again." : toUserMessage(result.error);
+                authStatusLabel.setText(message);
                 authStatusLabel.setForeground(ThemeManager.getCurrentTheme().errorColor);
             }
         }));
@@ -1092,7 +1092,11 @@ public class SettingsDialog extends JDialog {
             ConfigManager.setSelectedLoader((String) activeLoaderBox.getSelectedItem());
         }
 
-        ThemeManager.applyTheme(parentFrame);
+        if (parentFrame != null) {
+            ThemeManager.applyTheme(parentFrame);
+        } else {
+            ThemeManager.applyTheme(this);
+        }
         dispose();
     }
 

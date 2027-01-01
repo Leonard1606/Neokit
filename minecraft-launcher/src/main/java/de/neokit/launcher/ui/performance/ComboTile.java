@@ -18,7 +18,6 @@ public class ComboTile extends PerfTile {
         WrapText titleText = new WrapText(label);
         UIFactory.style(titleText, tt.fontName, Font.BOLD, 12);
         titleText.setForeground(tt.text);
-        titleText.setMaxLines(1);
         titleText.setToolTipText(label);
         titleText.setAlignmentX(Component.LEFT_ALIGNMENT);
         addContent(titleText);

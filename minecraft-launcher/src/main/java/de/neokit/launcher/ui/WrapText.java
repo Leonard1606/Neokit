@@ -12,6 +12,7 @@ public class WrapText extends JComponent implements HfwLayout {
     private String text = "";
     private int lineSpacing = 2;
     private int maxLines = -1;
+    @SuppressWarnings("unused") // Public API used by UI panels; reserved for future layout behavior.
     private boolean wrapToParentWidth;
 
     public WrapText(String text) {
@@ -58,11 +59,34 @@ public class WrapText extends JComponent implements HfwLayout {
 
     @Override
     public Dimension getPreferredSize() {
-        int w = UIScale.px(DEFAULT_WIDTH);
-        if (wrapToParentWidth && getParent() != null && getParent().getWidth() > 0) {
-            w = getParent().getWidth();
+        int w = preferredWidth();
+        return new Dimension(w, getPreferredHeight(w));
+    }
+
+    private int preferredWidth() {
+        Container parent = getParent();
+        if (parent == null || parent.getLayout() instanceof FlowLayout) {
+            return UIScale.px(DEFAULT_WIDTH);
         }
-        return new Dimension(UIScale.px(DEFAULT_WIDTH), getPreferredHeight(w));
+        Insets in = parent.getInsets();
+        int available = parent.getWidth() - in.left - in.right;
+        if (available <= 0) return UIScale.px(DEFAULT_WIDTH);
+        if (parent.getLayout() instanceof BorderLayout bl) {
+            Object constraint = bl.getConstraints(this);
+            if (BorderLayout.CENTER.equals(constraint)
+                    || BorderLayout.NORTH.equals(constraint)
+                    || BorderLayout.SOUTH.equals(constraint)) {
+                int side = 0;
+                for (Component sibling : parent.getComponents()) {
+                    Object sibConstraint = bl.getConstraints(sibling);
+                    if (BorderLayout.WEST.equals(sibConstraint) || BorderLayout.EAST.equals(sibConstraint)) {
+                        side += sibling.getPreferredSize().width + bl.getHgap();
+                    }
+                }
+                available -= side;
+            }
+        }
+        return Math.max(1, available);
     }
 
     @Override
@@ -133,27 +157,29 @@ public class WrapText extends JComponent implements HfwLayout {
                     line.setLength(0);
                     line.append(candidate);
                 } else {
-                    if (line.length() > 0) {
+                    if (!line.isEmpty()) {
                         result.add(line.toString());
                         line.setLength(0);
                     }
                     if (fm.stringWidth(word) > maxWidth) {
-                        String cur = "";
+                        StringBuilder cur = new StringBuilder();
                         for (char ch : word.toCharArray()) {
-                            if (fm.stringWidth(cur + ch) > maxWidth && !cur.isEmpty()) {
-                                result.add(cur);
-                                cur = String.valueOf(ch);
+                            String curStr = cur.toString();
+                            if (fm.stringWidth(curStr + ch) > maxWidth && cur.length() > 0) {
+                                result.add(curStr);
+                                cur.setLength(0);
+                                cur.append(ch);
                             } else {
-                                cur += ch;
+                                cur.append(ch);
                             }
                         }
-                        if (!cur.isEmpty()) line.append(cur);
+                        if (cur.length() > 0) line.append(cur);
                     } else {
                         line.append(word);
                     }
                 }
             }
-            if (line.length() > 0) result.add(line.toString());
+            if (!line.isEmpty()) result.add(line.toString());
         }
         return result;
     }

@@ -300,16 +300,18 @@ public class ProfileManagerDialog extends JDialog {
             textPanel.setLayout(new BoxLayout(textPanel, BoxLayout.Y_AXIS));
             textPanel.setOpaque(false);
 
-            JLabel nameLabel = new JLabel(p.name);
+            WrapText nameLabel = new WrapText(p.name);
             UIFactory.style(nameLabel, fontName, Font.BOLD, 13);
             nameLabel.setForeground(isSelected ? Color.WHITE : theme.foreground);
+            nameLabel.setWrapToParentWidth(true);
             textPanel.add(nameLabel);
 
             if (p.lastVersion != null && !p.lastVersion.isEmpty()) {
                 textPanel.add(Box.createVerticalStrut(UIScale.px(2)));
-                JLabel verLabel = new JLabel(p.lastVersion);
+                WrapText verLabel = new WrapText(p.lastVersion);
                 UIFactory.style(verLabel, fontName, Font.PLAIN, 11);
                 verLabel.setForeground(isSelected ? new Color(220, 220, 220) : theme.subtleText);
+                verLabel.setWrapToParentWidth(true);
                 textPanel.add(verLabel);
             }
 

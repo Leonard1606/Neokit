@@ -51,7 +51,7 @@ public class UIFactory {
     // ========================================================================
 
     public static void style(JComponent c, String family, int style, int baseSize) {
-        c.setFont(font(family, style, baseSize));
+        UIScale.style(c, family, style, baseSize);
     }
 
     public static void style(JComponent c, int baseSize) {

@@ -60,15 +60,6 @@ public class ModsPanel extends JPanel {
     private static final String[] LOADERS = {"All", "Fabric", "Forge", "Quilt", "NeoForge"};
     private static final int PAGE_SIZE = 20;
 
-    private static String escapeHtml(String text) {
-        if (text == null) return "";
-        return text.replace("&", "&amp;")
-                   .replace("<", "&lt;")
-                   .replace(">", "&gt;")
-                   .replace("\"", "&quot;")
-                   .replace("'", "&#39;");
-    }
-
     private JPanel sidebar;
     private JPanel modListPanel;
     private JPanel detailPanel;
@@ -184,7 +175,7 @@ public class ModsPanel extends JPanel {
         split.setDividerSize(1);
         split.setResizeWeight(0);
         split.setDividerLocation(UIScale.px(180));
-        split.setEnabled(false);
+        split.setEnabled(true);
         add(split, BorderLayout.CENTER);
 
         loadVersions();
@@ -517,7 +508,7 @@ public class ModsPanel extends JPanel {
         row.setBorder(BorderFactory.createCompoundBorder(
                 new UIFactory.RoundedBorder(theme.borderColor, 1, 12),
                 UIScale.border(12, 14, 12, 14)));
-        row.setMaximumSize(UIScale.dimMax(88));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
         row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         JLabel iconLabel = new JLabel();
@@ -535,20 +526,21 @@ public class ModsPanel extends JPanel {
         info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
         info.setOpaque(false);
 
-        JLabel nameLabel = new JLabel(hit.getTitle());
+        WrapText nameLabel = new WrapText(hit.getTitle());
         UIFactory.style(nameLabel, fontName, Font.BOLD, 13);
         nameLabel.setForeground(theme.foreground);
+        nameLabel.setWrapToParentWidth(true);
         nameLabel.putClientProperty("normalFg", theme.foreground);
         nameLabel.putClientProperty("hoverFg", theme.accentColor);
         info.add(nameLabel);
 
-        String detail = truncate(hit.getDescription(), 140);
-        final JLabel descLabel;
+        String detail = hit.getDescription() == null ? "" : hit.getDescription().trim();
+        final WrapText descLabel;
         if (!detail.isEmpty()) {
-            descLabel = new JLabel("<html><div style='width:420px;'>" + escapeHtml(detail) + "</div></html>");
+            descLabel = new WrapText(detail);
             UIFactory.style(descLabel, fontName, Font.PLAIN, 11);
             descLabel.setForeground(theme.textSecondary);
-            descLabel.setVerticalAlignment(SwingConstants.TOP);
+            descLabel.setWrapToParentWidth(true);
             info.add(Box.createVerticalStrut(UIScale.px(4)));
             info.add(descLabel);
         } else {
@@ -581,7 +573,7 @@ public class ModsPanel extends JPanel {
 
         row.add(right, BorderLayout.EAST);
 
-        final JLabel fNameLabel = nameLabel;
+        final WrapText fNameLabel = nameLabel;
         row.addMouseListener(new MouseAdapter() {
             @Override public void mouseEntered(MouseEvent e) {
                 UIFactory.fadeBackground(row, theme.cardBackground, theme.panelBackgroundAlt);
@@ -624,12 +616,14 @@ public class ModsPanel extends JPanel {
         textArea.setLayout(new BoxLayout(textArea, BoxLayout.Y_AXIS));
         textArea.setOpaque(false);
 
-        JPanel titleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel titleRow = new JPanel(new BorderLayout(UIScale.px(8), 0));
         titleRow.setOpaque(false);
-        JLabel titleLabel = new JLabel(hit.getTitle());
+        titleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        WrapText titleLabel = new WrapText(hit.getTitle());
         UIFactory.style(titleLabel, fontName, Font.BOLD, 14);
         titleLabel.setForeground(theme.textPrimary);
-        titleRow.add(titleLabel);
+        titleLabel.setWrapToParentWidth(true);
+        titleRow.add(titleLabel, BorderLayout.CENTER);
 
         boolean installed = isModInstalled(hit);
         if (installed) {
@@ -639,7 +633,7 @@ public class ModsPanel extends JPanel {
             badge.setBorder(BorderFactory.createCompoundBorder(
                     new UIFactory.RoundedBorder(theme.successColor, 1, 3),
                     UIScale.border(1, 5, 1, 5)));
-            titleRow.add(badge);
+            titleRow.add(badge, BorderLayout.EAST);
         }
         textArea.add(titleRow);
 
@@ -648,9 +642,10 @@ public class ModsPanel extends JPanel {
         authorLabel.setForeground(theme.textSecondary);
         textArea.add(authorLabel);
 
-        JLabel descLabel = new JLabel("<html><body style='width:300px'>" + hit.getDescription() + "</body></html>");
+        WrapText descLabel = new WrapText(hit.getDescription() == null ? "" : hit.getDescription());
         UIFactory.style(descLabel, fontName, Font.PLAIN, 11);
         descLabel.setForeground(theme.textSecondary);
+        descLabel.setWrapToParentWidth(true);
         textArea.add(Box.createVerticalStrut(UIScale.px(4)));
         textArea.add(descLabel);
 
@@ -826,22 +821,24 @@ public class ModsPanel extends JPanel {
         row.setBorder(BorderFactory.createCompoundBorder(
                 new UIFactory.RoundedBorder(dlgTheme.borderColor, 1, 6),
                 UIScale.border(8, 10, 8, 10)));
-        row.setMaximumSize(UIScale.dimMax(48));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
 
         JPanel infoPanel = new JPanel();
         infoPanel.setLayout(new BoxLayout(infoPanel, BoxLayout.Y_AXIS));
         infoPanel.setOpaque(false);
 
-        JLabel nameLabel = new JLabel(ver.getName() + " (" + ver.getVersionNumber() + ")");
+        WrapText nameLabel = new WrapText(ver.getName() + " (" + ver.getVersionNumber() + ")");
         UIFactory.style(nameLabel, fontName, Font.BOLD, 11);
         nameLabel.setForeground(dlgTheme.textPrimary);
+        nameLabel.setWrapToParentWidth(true);
         infoPanel.add(nameLabel);
 
         String meta = String.join(", ", ver.getLoaders()) + " | " +
                 String.join(", ", ver.getGameVersions().subList(0, Math.min(2, ver.getGameVersions().size())));
-        JLabel metaLabel = new JLabel(meta);
+        WrapText metaLabel = new WrapText(meta);
         UIFactory.style(metaLabel, fontName, Font.PLAIN, 9);
         metaLabel.setForeground(dlgTheme.textSecondary);
+        metaLabel.setWrapToParentWidth(true);
         infoPanel.add(metaLabel);
 
         row.add(infoPanel, BorderLayout.CENTER);
@@ -971,8 +968,8 @@ public class ModsPanel extends JPanel {
     private void installFabricFor(String baseVersion, JDialog parentDialog, java.util.function.Consumer<String> onReady) {
         JDialog progressDialog = new JDialog(parentDialog, "Installing Fabric Loader...", true);
         progressDialog.setSize(UIScale.dim(420, 200));
+        progressDialog.setMinimumSize(UIScale.dim(320, 160));
         progressDialog.setLocationRelativeTo(parentDialog);
-        progressDialog.setResizable(false);
         ThemeManager.applyTheme(progressDialog);
         ThemeManager.Theme dlgTheme = ThemeManager.getCurrentTheme();
 
@@ -987,9 +984,10 @@ public class ModsPanel extends JPanel {
 
         JPanel mid = new JPanel(new BorderLayout(0, 8));
         mid.setOpaque(false);
-        JLabel sub = new JLabel("Preparing \"" + baseVersion + "-fabric\" from meta.fabricmc.net...");
+        WrapText sub = new WrapText("Preparing \"" + baseVersion + "-fabric\" from meta.fabricmc.net...");
         UIFactory.style(sub, fontName, Font.PLAIN, 11);
         sub.setForeground(dlgTheme.textSecondary);
+        sub.setWrapToParentWidth(true);
         mid.add(sub, BorderLayout.NORTH);
         JProgressBar bar = new JProgressBar();
         bar.setIndeterminate(true);
@@ -1031,8 +1029,8 @@ public class ModsPanel extends JPanel {
         JDialog progressDialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this),
                 "Installing " + hit.getTitle(), true);
         progressDialog.setSize(UIScale.dim(480, 260));
+        progressDialog.setMinimumSize(UIScale.dim(360, 220));
         progressDialog.setLocationRelativeTo(this);
-        progressDialog.setResizable(false);
         ThemeManager.applyTheme(progressDialog);
         ThemeManager.Theme dlgTheme = ThemeManager.getCurrentTheme();
 
@@ -1040,23 +1038,26 @@ public class ModsPanel extends JPanel {
         panel.setBackground(dlgTheme.background);
         panel.setBorder(UIScale.border(20, 20, 20, 20));
 
-        JLabel title = new JLabel("Installing " + hit.getTitle());
+        WrapText title = new WrapText("Installing " + hit.getTitle());
         UIFactory.style(title, fontName, Font.BOLD, 14);
         title.setForeground(dlgTheme.textPrimary);
+        title.setWrapToParentWidth(true);
         panel.add(title, BorderLayout.NORTH);
 
         JPanel infoPanel = new JPanel();
         infoPanel.setLayout(new BoxLayout(infoPanel, BoxLayout.Y_AXIS));
         infoPanel.setOpaque(false);
 
-        JLabel fileLabel = new JLabel(primary.getFilename());
+        WrapText fileLabel = new WrapText(primary.getFilename());
         UIFactory.style(fileLabel, fontName, Font.PLAIN, 11);
         fileLabel.setForeground(dlgTheme.textSecondary);
+        fileLabel.setWrapToParentWidth(true);
         infoPanel.add(fileLabel);
 
-        JLabel targetLabel = new JLabel("to " + target);
+        WrapText targetLabel = new WrapText("to " + target);
         UIFactory.style(targetLabel, fontName, Font.PLAIN, 11);
         targetLabel.setForeground(dlgTheme.textSecondary);
+        targetLabel.setWrapToParentWidth(true);
         infoPanel.add(targetLabel);
 
         infoPanel.add(Box.createVerticalStrut(UIScale.px(8)));
@@ -1314,16 +1315,17 @@ public class ModsPanel extends JPanel {
     private JDialog showBusyDialog(String title, String text) {
         JDialog dlg = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), title, true);
         dlg.setSize(UIScale.dim(420, 180));
+        dlg.setMinimumSize(UIScale.dim(320, 140));
         dlg.setLocationRelativeTo(this);
-        dlg.setResizable(false);
         ThemeManager.applyTheme(dlg);
         ThemeManager.Theme dlgTheme = ThemeManager.getCurrentTheme();
         JPanel panel = new JPanel(new BorderLayout(0, 14));
         panel.setBackground(dlgTheme.background);
         panel.setBorder(UIScale.border(20, 20, 20, 20));
-        JLabel lbl = new JLabel(text);
+        WrapText lbl = new WrapText(text);
         UIFactory.style(lbl, fontName, Font.PLAIN, 11);
         lbl.setForeground(dlgTheme.textSecondary);
+        lbl.setWrapToParentWidth(true);
         panel.add(lbl, BorderLayout.NORTH);
         JProgressBar bar = new JProgressBar();
         bar.setIndeterminate(true);
@@ -1420,10 +1422,6 @@ public class ModsPanel extends JPanel {
             }
         } catch (Exception ignored) {}
         return versions;
-    }
-    private String truncate(String text, int maxLen) {
-        if (text == null) return "";
-        return text.length() > maxLen ? text.substring(0, maxLen) + "..." : text;
     }
     private String formatDownloads(int downloads) {
         if (downloads >= 1_000_000) return String.format("%.1fM", downloads / 1_000_000.0);

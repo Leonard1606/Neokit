@@ -632,18 +632,6 @@ public class SkinsPanel extends JPanel {
         boolean isSelected = preset.getId().equals(selectedSkinId);
         boolean isCustom = !preset.isBuiltIn() && !"account".equals(preset.getId());
 
-        JPanel card = new JPanel(new BorderLayout(0, 6));
-        card.setBackground(isSelected ? theme.panelBackgroundAlt : theme.cardBackground);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                new UIFactory.RoundedBorder(
-                        isSelected ? theme.accentColor : theme.cardBorder,
-                        isSelected ? 2 : 1, UIFactory.CARD_RADIUS
-                ),
-                UIScale.border(10, 10, 10, 10)
-        ));
-        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        card.setPreferredSize(UIScale.dim(170, 185));
-
         JPanel previewPanel = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
@@ -682,7 +670,6 @@ public class SkinsPanel extends JPanel {
         previewPanel.setOpaque(false);
         previewPanel.setPreferredSize(UIScale.dim(150, 110));
         previewPanel.setMinimumSize(UIScale.dim(100, 70));
-        card.add(previewPanel, BorderLayout.CENTER);
 
         loadSkinImage(preset);
 
@@ -690,12 +677,13 @@ public class SkinsPanel extends JPanel {
         textPanel.setLayout(new BoxLayout(textPanel, BoxLayout.Y_AXIS));
         textPanel.setOpaque(false);
 
-        JPanel nameRow = new JPanel(new BorderLayout(4, 0));
+        JPanel nameRow = new JPanel(new BorderLayout(UIScale.px(4), 0));
         nameRow.setOpaque(false);
 
-        JLabel nameLabel = new JLabel(preset.getName());
+        WrapText nameLabel = new WrapText(preset.getName());
         UIFactory.style(nameLabel, fontName, Font.BOLD, 11);
         nameLabel.setForeground(theme.foreground);
+        nameLabel.setWrapToParentWidth(true);
         nameRow.add(nameLabel, BorderLayout.CENTER);
 
         if (isSelected) {
@@ -708,10 +696,10 @@ public class SkinsPanel extends JPanel {
 
         textPanel.add(nameRow);
 
-        JLabel descLabel = new JLabel("<html><body style='width: 150px'>" + preset.getDescription() + "</body></html>");
+        WrapText descLabel = new WrapText(preset.getDescription());
         UIFactory.style(descLabel, fontName, Font.PLAIN, 9);
         descLabel.setForeground(theme.subtleText);
-        descLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        descLabel.setWrapToParentWidth(true);
         textPanel.add(descLabel);
 
         JPanel modelRow = new JPanel(new BorderLayout());
@@ -722,6 +710,40 @@ public class SkinsPanel extends JPanel {
         modelRow.add(modelIcon, BorderLayout.WEST);
         textPanel.add(modelRow);
 
+        JPanel card = new JPanel(new BorderLayout(0, UIScale.px(6))) {
+            private int preferredHeight(int width) {
+                int inner = Math.max(1, width - getInsets().left - getInsets().right);
+                int nameWidth = isSelected
+                        ? Math.max(1, inner - UIScale.px(20))
+                        : inner;
+                int textHeight = Math.max(nameRow.getPreferredSize().height,
+                        nameLabel.getPreferredHeight(nameWidth))
+                        + descLabel.getPreferredHeight(inner)
+                        + modelRow.getPreferredSize().height;
+                return getInsets().top + getInsets().bottom
+                        + previewPanel.getPreferredSize().height
+                        + ((BorderLayout) getLayout()).getVgap()
+                        + textHeight;
+            }
+
+            @Override public Dimension getPreferredSize() {
+                int w = UIScale.px(170);
+                return new Dimension(w, preferredHeight(w));
+            }
+
+            @Override public Dimension getMinimumSize() { return new Dimension(1, 1); }
+            @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE); }
+        };
+        card.setBackground(isSelected ? theme.panelBackgroundAlt : theme.cardBackground);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                new UIFactory.RoundedBorder(
+                        isSelected ? theme.accentColor : theme.cardBorder,
+                        isSelected ? 2 : 1, UIFactory.CARD_RADIUS
+                ),
+                UIScale.border(10, 10, 10, 10)
+        ));
+        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        card.add(previewPanel, BorderLayout.CENTER);
         card.add(textPanel, BorderLayout.SOUTH);
 
         MouseAdapter cardListener = new MouseAdapter() {

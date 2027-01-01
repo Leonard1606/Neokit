@@ -22,7 +22,6 @@ import de.neokit.launcher.ui.performance.TileTheme;
 import de.neokit.launcher.version_manager.Version;
 
 import javax.swing.*;
-import javax.swing.border.Border;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -53,11 +52,12 @@ public class HomePanel extends JPanel {
     private final Callbacks callbacks;
     private final TabScroll view;
 
-    private JLabel welcomeLabel;
+    private WrapText welcomeLabel;
     private JLabel sessionDotLabel;
     private JLabel sessionStatusLabel;
-    private JLabel versionStatusLabel;
-    private JLabel heroVersionLabel;
+    private WrapText versionStatusLabel;
+    private WrapText heroVersionLabel;
+    private WrapText heroEyebrow, heroTitle, heroSubtitle;
     private JButton launchButton;
 
     private StatTile totalTile, releaseTile, snapshotTile, customTile;
@@ -119,16 +119,18 @@ public class HomePanel extends JPanel {
         welcomeText.setLayout(new BoxLayout(welcomeText, BoxLayout.Y_AXIS));
         welcomeText.setOpaque(false);
 
-        welcomeLabel = UIFactory.label("Willkommen bei NeoKit", fontName, Font.BOLD, 23);
+        welcomeLabel = new WrapText("Willkommen bei NeoKit");
+        UIFactory.style(welcomeLabel, fontName, Font.BOLD, 23);
         welcomeLabel.setForeground(theme.titleColor);
-        welcomeLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        welcomeLabel.setWrapToParentWidth(true);
         welcomeText.add(welcomeLabel);
 
         welcomeText.add(Box.createVerticalStrut(UIScale.px(4)));
 
-        JLabel subtitle = UIFactory.label("Your Minecraft worlds, ready when you are.", fontName, Font.PLAIN, 13);
+        WrapText subtitle = new WrapText("Your Minecraft worlds, ready when you are.");
+        UIFactory.style(subtitle, fontName, Font.PLAIN, 13);
         subtitle.setForeground(theme.subtleText);
-        subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        subtitle.setWrapToParentWidth(true);
         welcomeText.add(subtitle);
 
         welcomeText.add(Box.createVerticalStrut(UIScale.px(10)));
@@ -145,12 +147,14 @@ public class HomePanel extends JPanel {
         sessionStatusLabel.setForeground(theme.subtleText);
         statusRow.add(sessionStatusLabel);
 
-        JLabel separator = UIFactory.label("\u00b7", fontName, Font.PLAIN, 12);
+        JLabel separator = UIFactory.label("?", fontName, Font.PLAIN, 12);
         separator.setForeground(theme.subtleText);
         statusRow.add(separator);
 
-        versionStatusLabel = UIFactory.label("Keine Version ausgewählt", fontName, Font.PLAIN, 12);
+        versionStatusLabel = new WrapText("Keine Version ausgewählt");
+        UIFactory.style(versionStatusLabel, fontName, Font.PLAIN, 12);
         versionStatusLabel.setForeground(theme.subtleText);
+        versionStatusLabel.setWrapToParentWidth(true);
         statusRow.add(versionStatusLabel);
 
         welcomeText.add(statusRow);
@@ -185,22 +189,25 @@ public class HomePanel extends JPanel {
         copy.setOpaque(false);
         copy.setLayout(new BoxLayout(copy, BoxLayout.Y_AXIS));
 
-        JLabel eyebrow = UIFactory.label("NEOKIT / MINECRAFT LAUNCHER", fontName, Font.BOLD, 11);
-        eyebrow.setForeground(theme.accentColor);
-        eyebrow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        copy.add(eyebrow);
+        heroEyebrow = new WrapText("NEOKIT / MINECRAFT LAUNCHER");
+        UIFactory.style(heroEyebrow, fontName, Font.BOLD, 11);
+        heroEyebrow.setForeground(theme.accentColor);
+        heroEyebrow.setWrapToParentWidth(true);
+        copy.add(heroEyebrow);
         copy.add(Box.createVerticalStrut(UIScale.px(12)));
 
-        JLabel title = UIFactory.label("Spiel auf deine Art.", fontName, Font.BOLD, 32);
-        title.setForeground(theme.titleColor);
-        title.setAlignmentX(Component.LEFT_ALIGNMENT);
-        copy.add(title);
+        heroTitle = new WrapText("Spiel auf deine Art.");
+        UIFactory.style(heroTitle, fontName, Font.BOLD, 32);
+        heroTitle.setForeground(theme.titleColor);
+        heroTitle.setWrapToParentWidth(true);
+        copy.add(heroTitle);
         copy.add(Box.createVerticalStrut(UIScale.px(6)));
 
-        JLabel subtitle = UIFactory.label("Wähle eine Version und spring zurück in deine Welt.", fontName, Font.PLAIN, 13);
-        subtitle.setForeground(theme.textSecondary);
-        subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        copy.add(subtitle);
+        heroSubtitle = new WrapText("Wähle eine Version und spring zurück in deine Welt.");
+        UIFactory.style(heroSubtitle, fontName, Font.PLAIN, 13);
+        heroSubtitle.setForeground(theme.textSecondary);
+        heroSubtitle.setWrapToParentWidth(true);
+        copy.add(heroSubtitle);
         copy.add(Box.createVerticalStrut(UIScale.px(16)));
 
         JPanel versionRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.px(8), 0));
@@ -209,7 +216,8 @@ public class HomePanel extends JPanel {
         JLabel versionDot = new JLabel();
         UIScale.setScaledIcon(versionDot, IconGenerator.Icon.BADGE_DOT, 8, theme.accentColor);
         versionRow.add(versionDot);
-        heroVersionLabel = UIFactory.label("Wähle eine Version aus, um zu starten", fontName, Font.BOLD, 12);
+        heroVersionLabel = new WrapText("Wähle eine Version aus, um zu starten");
+        UIFactory.style(heroVersionLabel, fontName, Font.BOLD, 12);
         heroVersionLabel.setForeground(theme.foreground);
         versionRow.add(heroVersionLabel);
         copy.add(versionRow);
@@ -264,9 +272,9 @@ public class HomePanel extends JPanel {
         TileGroup group = new TileGroup(tt, IconGenerator.Icon.USER, "Profile & Session", 300);
 
         profileUserRow = new InfoRow(tt, "Username", "Player");
-        profileUuidRow = new InfoRow(tt, "UUID", "\u2014");
-        profileAuthRow = new InfoRow(tt, "Auth Mode", "\u2014");
-        profileStatusRow = new InfoRow(tt, "Session", "\u2014");
+        profileUuidRow = new InfoRow(tt, "UUID", "?");
+        profileAuthRow = new InfoRow(tt, "Auth Mode", "?");
+        profileStatusRow = new InfoRow(tt, "Session", "?");
 
         group.addTile(profileUserRow);
         group.addTile(profileUuidRow);
@@ -278,7 +286,7 @@ public class HomePanel extends JPanel {
     private TileGroup createModsGroup() {
         TileGroup group = new TileGroup(tt, IconGenerator.Icon.MODS, "Mods & Performance", 300);
 
-        modsCountRow = new InfoRow(tt, "Installed Mods", "\u2014");
+        modsCountRow = new InfoRow(tt, "Installed Mods", "?");
         modsOptifineRow = new InfoRow(tt, "OptiFine", ConfigManager.isOptifineEnabled() ? "Enabled" : "Disabled");
         modsJavaRow = new InfoRow(tt, "Java", System.getProperty("java.version"));
         modsRamRow = new InfoRow(tt, "Allocated RAM", ConfigManager.getMaxRam() + " GB");
@@ -298,8 +306,8 @@ public class HomePanel extends JPanel {
 
         osRow = new InfoRow(tt, "Operating System", "Detecting...");
         cpuRow = new InfoRow(tt, "Processor", "Detecting...");
-        coresRow = new InfoRow(tt, "Cores", "\u2014");
-        threadsRow = new InfoRow(tt, "Threads", "\u2014");
+        coresRow = new InfoRow(tt, "Cores", "?");
+        threadsRow = new InfoRow(tt, "Threads", "?");
         ramRow = new InfoRow(tt, "System RAM", "Detecting...");
         gpuRow = new InfoRow(tt, "Graphics", "Detecting...");
 
@@ -333,9 +341,9 @@ public class HomePanel extends JPanel {
 
     public void setVersions(List<Version> versions) {
         this.versions = versions == null ? List.of() : versions;
-        long releases = this.versions.stream().filter(v -> v.getType() == Version.Type.RELEASE).count();
-        long snapshots = this.versions.stream().filter(v -> v.getType() == Version.Type.SNAPSHOT).count();
-        long customs = this.versions.stream().filter(Version::isCustom).count();
+        final long releases = this.versions.stream().filter(v -> v.getType() == Version.Type.RELEASE).count();
+        final long snapshots = this.versions.stream().filter(v -> v.getType() == Version.Type.SNAPSHOT).count();
+        final long customs = this.versions.stream().filter(Version::isCustom).count();
 
         totalTile.setValue(String.valueOf(this.versions.size()));
         releaseTile.setValue(String.valueOf(releases));
@@ -367,7 +375,7 @@ public class HomePanel extends JPanel {
         }
         versionStatusLabel.setText(id.isEmpty() ? "Keine Version ausgewählt" : "Ausgewählt: " + id);
         versionStatusLabel.setForeground(id.isEmpty() ? theme.subtleText : theme.accentColor);
-        heroVersionLabel.setText(id.isEmpty() ? "Wähle eine Version aus, um zu starten" : "Bereit zum Spielen  \u00b7  " + id);
+        heroVersionLabel.setText(id.isEmpty() ? "Wähle eine Version aus, um zu starten" : "Bereit zum Spielen  ?  " + id);
     }
 
     public void setLaunchEnabled(boolean enabled) {
@@ -472,7 +480,7 @@ public class HomePanel extends JPanel {
                 Path modsDir = Paths.get(mcDir, "mods");
                 if (Files.exists(modsDir)) {
                     try (var stream = Files.list(modsDir)) {
-                        count += stream.filter(p -> p.toString().endsWith(".jar")).count();
+                        count += (int) stream.filter(p -> p.toString().endsWith(".jar")).count();
                     }
                 }
                 Path versionsDir = Paths.get(mcDir, "versions");
@@ -482,7 +490,7 @@ public class HomePanel extends JPanel {
                             Path vMods = versionDir.resolve("mods");
                             if (Files.exists(vMods)) {
                                 try (var vStream = Files.list(vMods)) {
-                                    count += vStream.filter(p -> p.toString().endsWith(".jar")).count();
+                                    count += (int) vStream.filter(p -> p.toString().endsWith(".jar")).count();
                                 }
                             }
                         }
@@ -512,10 +520,10 @@ public class HomePanel extends JPanel {
 
                 StringBuilder gpuText = new StringBuilder();
                 for (GpuDetector.GpuInfo g : info.gpus) {
-                    if (gpuText.length() > 0) gpuText.append("  \u00b7  ");
+                    if (!gpuText.isEmpty()) gpuText.append("  ?  ");
                     gpuText.append(g.getDisplayName()).append(" (").append(g.getVramDisplay()).append(")");
                 }
-                gpuRow.setValue(gpuText.length() == 0 ? "Unknown" : gpuText.toString());
+                gpuRow.setValue(gpuText.isEmpty() ? "Unknown" : gpuText.toString());
 
                 view.revalidate();
                 view.repaint();
@@ -588,17 +596,30 @@ public class HomePanel extends JPanel {
 
         @Override
         public int getPreferredHeight(int width) {
-            return UIScale.px(236);
+            int reserved = getInsets().left + getInsets().right;
+            if (getComponentCount() > 1) {
+                reserved += getComponent(1).getPreferredSize().width
+                        + ((BorderLayout) getLayout()).getHgap();
+            }
+            int copyWidth = Math.max(120, width - reserved);
+            int versionWidth = Math.min(copyWidth, UIScale.px(340));
+            int content = heroEyebrow.getPreferredHeight(copyWidth) + UIScale.px(12)
+                    + heroTitle.getPreferredHeight(copyWidth) + UIScale.px(6)
+                    + heroSubtitle.getPreferredHeight(copyWidth) + UIScale.px(16)
+                    + heroVersionLabel.getPreferredHeight(versionWidth) + UIScale.px(20)
+                    + launchButton.getPreferredSize().height;
+            return Math.max(UIScale.px(236), getInsets().top + getInsets().bottom + content);
         }
 
         @Override
         public Dimension getPreferredSize() {
-            return UIScale.dim(800, 236);
+            int w = getWidth() > 0 ? getWidth() : UIScale.px(800);
+            return new Dimension(w, getPreferredHeight(w));
         }
 
         @Override
         public Dimension getMinimumSize() {
-            return new Dimension(1, UIScale.px(220));
+            return new Dimension(1, 1);
         }
 
     }
@@ -668,16 +689,6 @@ public class HomePanel extends JPanel {
         }
     }
 
-    private static IconGenerator.Icon versionIcon(Version v) {
-        if (v.isCustom()) return IconGenerator.Icon.VERSION_PLAY;
-        return switch (v.getType()) {
-            case RELEASE -> IconGenerator.Icon.VERSION_RELEASE;
-            case SNAPSHOT -> IconGenerator.Icon.VERSION_SNAPSHOT;
-            case OLD_BETA -> IconGenerator.Icon.VERSION_BETA;
-            case OLD_ALPHA -> IconGenerator.Icon.VERSION_ALPHA;
-            default -> IconGenerator.Icon.VERSION_UNKNOWN;
-        };
-    }
 
     private static class QuickPlayCard extends JPanel implements HfwLayout {
         private final ThemeManager.Theme theme;
@@ -685,6 +696,9 @@ public class HomePanel extends JPanel {
         private final boolean selected;
         private final Consumer<Version> onSelect;
         private final Consumer<Version> onPlay;
+        private final WrapText nameLabel;
+        private final JPanel metaRow;
+        private final JPanel btnPanel;
 
         QuickPlayCard(ThemeManager.Theme theme, String fontName, Version version, boolean selected,
                       Consumer<Version> onSelect, Consumer<Version> onPlay) {
@@ -707,16 +721,15 @@ public class HomePanel extends JPanel {
             textPanel.setLayout(new BoxLayout(textPanel, BoxLayout.Y_AXIS));
             textPanel.setOpaque(false);
 
-            WrapText nameLabel = new WrapText(version.getId());
+            nameLabel = new WrapText(version.getId());
             UIFactory.style(nameLabel, fontName, Font.BOLD, 15);
             nameLabel.setForeground(selected ? Color.WHITE : theme.foreground);
-            nameLabel.setMaxLines(1);
+            nameLabel.setWrapToParentWidth(true);
             nameLabel.setToolTipText(version.getId());
-            nameLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
             textPanel.add(nameLabel);
             textPanel.add(Box.createVerticalStrut(UIScale.px(8)));
 
-            JPanel metaRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.px(8), 0));
+            metaRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.px(8), 0));
             metaRow.setOpaque(false);
             metaRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -756,7 +769,7 @@ public class HomePanel extends JPanel {
             playBtn.setFocusPainted(false);
             playBtn.addActionListener(e -> onPlay.accept(version));
 
-            JPanel btnPanel = new JPanel(new GridBagLayout());
+            btnPanel = new JPanel(new GridBagLayout());
             btnPanel.setOpaque(false);
             btnPanel.add(playBtn);
             add(btnPanel, BorderLayout.EAST);
@@ -834,9 +847,22 @@ public class HomePanel extends JPanel {
             return "";
         }
 
-        @Override public int getPreferredHeight(int width) { return UIScale.px(86); }
-        @Override public Dimension getPreferredSize() { return UIScale.dim(260, 86); }
-        @Override public Dimension getMinimumSize() { return new Dimension(1, UIScale.px(86)); }
-        @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE, UIScale.px(96)); }
+        @Override
+        public int getPreferredHeight(int width) {
+            int reserved = btnPanel.getPreferredSize().width + ((BorderLayout) getLayout()).getHgap()
+                    + getInsets().left + getInsets().right;
+            int textWidth = Math.max(1, width - reserved);
+            int content = nameLabel.getPreferredHeight(textWidth) + UIScale.px(8) + metaRow.getPreferredSize().height;
+            return Math.max(UIScale.px(86), getInsets().top + getInsets().bottom + content);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            int w = getWidth() > 0 ? getWidth() : UIScale.px(260);
+            return new Dimension(w, getPreferredHeight(w));
+        }
+
+        @Override public Dimension getMinimumSize() { return new Dimension(1, 1); }
+        @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE); }
     }
 }
