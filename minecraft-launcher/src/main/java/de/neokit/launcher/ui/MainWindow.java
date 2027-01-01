@@ -19,7 +19,6 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.*;
-import java.awt.event.AWTEventListener;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
@@ -68,9 +67,6 @@ public class MainWindow extends JFrame {
     private List<Version> allVersions = List.of();
 
     public MainWindow() {
-        // Remove default title bar
-        setUndecorated(true);
-        
         setTitle("NeoKit Launcher");
         setIconImages(IconGenerator.getAppIcons());
         setSize(UIScale.dim(1200, 780));
@@ -84,24 +80,10 @@ public class MainWindow extends JFrame {
         ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
         String fontName = ThemeManager.getSystemFontName();
 
-        // Main container with rounded corners
-        JPanel rootPanel = new JPanel(new BorderLayout()) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(theme.background);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 
-                    DesignSystem.Radii.WINDOW_RADIUS, DesignSystem.Radii.WINDOW_RADIUS);
-                g2.dispose();
-            }
-        };
-        rootPanel.setOpaque(false);
+        JPanel rootPanel = new JPanel(new BorderLayout());
+        rootPanel.setOpaque(true);
+        rootPanel.setBackground(theme.background);
         setContentPane(rootPanel);
-
-        // Add custom title bar
-        TitleBar titleBar = new TitleBar(this, theme, fontName);
-        rootPanel.add(titleBar, BorderLayout.NORTH);
 
         // Main content panel
         JPanel mainPanel = new JPanel(new BorderLayout());
@@ -175,8 +157,6 @@ public class MainWindow extends JFrame {
         mainPanel.add(bottomBar, BorderLayout.SOUTH);
 
         rootPanel.add(mainPanel, BorderLayout.CENTER);
-
-        installWindowResizeHandler();
 
         loadVersions();
         updateJavaStatus();
@@ -1649,82 +1629,4 @@ public class MainWindow extends JFrame {
         }
     }
 
-    private void installWindowResizeHandler() {
-        final int grip = UIScale.px(8);
-        final AWTEventListener listener = event -> {
-            if (!(event instanceof MouseEvent me) || !isDisplayable()) return;
-            Window eventWindow = me.getComponent() instanceof Window w ? w : SwingUtilities.getWindowAncestor(me.getComponent());
-            if (eventWindow != this) return;
-            if (getExtendedState() == JFrame.MAXIMIZED_BOTH) return;
-
-            Point p = SwingUtilities.convertPoint(me.getComponent(), me.getPoint(), getRootPane());
-            int w = getWidth();
-            int h = getHeight();
-            boolean left = p.x >= 0 && p.x < grip;
-            boolean right = p.x >= w - grip && p.x <= w;
-            boolean top = p.y >= 0 && p.y < grip;
-            boolean bottom = p.y >= h - grip && p.y <= h;
-            if (!(left || right || top || bottom)) {
-                if (getRootPane().getCursor().getType() != Cursor.DEFAULT_CURSOR && me.getID() == MouseEvent.MOUSE_MOVED) {
-                    getRootPane().setCursor(Cursor.getDefaultCursor());
-                }
-                return;
-            }
-
-            int cursor = Cursor.DEFAULT_CURSOR;
-            if (left && top) cursor = Cursor.NW_RESIZE_CURSOR;
-            else if (right && top) cursor = Cursor.NE_RESIZE_CURSOR;
-            else if (left && bottom) cursor = Cursor.SW_RESIZE_CURSOR;
-            else if (right && bottom) cursor = Cursor.SE_RESIZE_CURSOR;
-            else if (left) cursor = Cursor.W_RESIZE_CURSOR;
-            else if (right) cursor = Cursor.E_RESIZE_CURSOR;
-            else if (top) cursor = Cursor.N_RESIZE_CURSOR;
-            else if (bottom) cursor = Cursor.S_RESIZE_CURSOR;
-            getRootPane().setCursor(Cursor.getPredefinedCursor(cursor));
-
-            if (me.getID() == MouseEvent.MOUSE_PRESSED && me.getButton() == MouseEvent.BUTTON1) {
-                Component src = me.getComponent();
-                if (top && !left && !right && (src instanceof TitleBar || SwingUtilities.getAncestorOfClass(TitleBar.class, src) != null)) {
-                    return;
-                }
-                final int resizeCursor = cursor;
-                final Point startScreen = me.getLocationOnScreen();
-                final Rectangle startBounds = getBounds();
-                final AWTEventListener[] dragHolder = new AWTEventListener[1];
-                dragHolder[0] = ev -> {
-                    if (!(ev instanceof MouseEvent de)) return;
-                    Window dw = de.getComponent() instanceof Window ww ? ww : SwingUtilities.getWindowAncestor(de.getComponent());
-                    if (dw != MainWindow.this && de.getID() != MouseEvent.MOUSE_RELEASED) return;
-                    if (de.getID() == MouseEvent.MOUSE_DRAGGED) {
-                        int dx = de.getXOnScreen() - startScreen.x;
-                        int dy = de.getYOnScreen() - startScreen.y;
-                        Rectangle b = new Rectangle(startBounds);
-                        Dimension min = getMinimumSize();
-                        if (resizeCursor == Cursor.E_RESIZE_CURSOR || resizeCursor == Cursor.NE_RESIZE_CURSOR || resizeCursor == Cursor.SE_RESIZE_CURSOR) {
-                            b.width = Math.max(min.width, startBounds.width + dx);
-                        }
-                        if (resizeCursor == Cursor.S_RESIZE_CURSOR || resizeCursor == Cursor.SW_RESIZE_CURSOR || resizeCursor == Cursor.SE_RESIZE_CURSOR) {
-                            b.height = Math.max(min.height, startBounds.height + dy);
-                        }
-                        if (resizeCursor == Cursor.W_RESIZE_CURSOR || resizeCursor == Cursor.NW_RESIZE_CURSOR || resizeCursor == Cursor.SW_RESIZE_CURSOR) {
-                            int newW = Math.max(min.width, startBounds.width - dx);
-                            b.x = startBounds.x + (startBounds.width - newW);
-                            b.width = newW;
-                        }
-                        if (resizeCursor == Cursor.N_RESIZE_CURSOR || resizeCursor == Cursor.NW_RESIZE_CURSOR || resizeCursor == Cursor.NE_RESIZE_CURSOR) {
-                            int newH = Math.max(min.height, startBounds.height - dy);
-                            b.y = startBounds.y + (startBounds.height - newH);
-                            b.height = newH;
-                        }
-                        setBounds(b);
-                    } else if (de.getID() == MouseEvent.MOUSE_RELEASED) {
-                        Toolkit.getDefaultToolkit().removeAWTEventListener(dragHolder[0]);
-                        getRootPane().setCursor(Cursor.getDefaultCursor());
-                    }
-                };
-                Toolkit.getDefaultToolkit().addAWTEventListener(dragHolder[0], AWTEvent.MOUSE_MOTION_EVENT_MASK | AWTEvent.MOUSE_EVENT_MASK);
-            }
-        };
-        Toolkit.getDefaultToolkit().addAWTEventListener(listener, AWTEvent.MOUSE_MOTION_EVENT_MASK | AWTEvent.MOUSE_EVENT_MASK);
-    }
 }

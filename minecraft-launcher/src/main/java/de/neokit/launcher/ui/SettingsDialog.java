@@ -56,7 +56,6 @@ public class SettingsDialog extends JDialog {
     public SettingsDialog(JFrame parent) {
         super(parent, "Settings", true);
         this.parentFrame = parent;
-        setUndecorated(true);
         setSize(UIScale.dim(860, 580));
         setLocationRelativeTo(parent);
         setMinimumSize(UIScale.dim(720, 480));
@@ -77,9 +76,6 @@ public class SettingsDialog extends JDialog {
         rootPanel.setBackground(theme.background);
         rootPanel.setBorder(BorderFactory.createLineBorder(theme.borderColor, 1));
         setContentPane(rootPanel);
-
-        DialogTitleBar titleBar = new DialogTitleBar(this, "Settings", theme);
-        rootPanel.add(titleBar, BorderLayout.NORTH);
 
         JPanel mainPanel = new JPanel(new BorderLayout());
         mainPanel.setBackground(theme.background);
@@ -1112,64 +1108,4 @@ public class SettingsDialog extends JDialog {
         return error;
     }
 
-    private static final class DialogTitleBar extends JPanel {
-        private Point dragOffset;
-
-        private DialogTitleBar(JDialog dialog, String title, ThemeManager.Theme theme) {
-            setLayout(new BorderLayout());
-            setOpaque(true);
-            setBackground(theme.toolbarBackground);
-            setPreferredSize(UIScale.dim(0, DesignSystem.Sizes.TITLEBAR_HEIGHT));
-            setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, theme.borderColor));
-
-            JLabel titleLabel = new JLabel(title);
-            titleLabel.setFont(DesignSystem.Typography.fontBold(DesignSystem.Typography.SIZE_LG));
-            titleLabel.setForeground(theme.textPrimary);
-            titleLabel.setBorder(UIFactory.border(0, 16, 0, 0));
-            add(titleLabel, BorderLayout.WEST);
-
-            JButton closeBtn = new JButton();
-            closeBtn.setContentAreaFilled(false);
-            closeBtn.setOpaque(true);
-            closeBtn.setBackground(theme.toolbarBackground);
-            closeBtn.setBorderPainted(false);
-            closeBtn.setFocusPainted(false);
-            closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            closeBtn.setToolTipText("Close");
-            closeBtn.setPreferredSize(UIFactory.dim(40, DesignSystem.Sizes.TITLEBAR_HEIGHT));
-            closeBtn.setIcon(IconGenerator.getIcon(IconGenerator.Icon.CLOSE, DesignSystem.Sizes.ICON_SIZE_SM, theme.textSecondary));
-            closeBtn.addActionListener(_ -> dialog.dispose());
-            closeBtn.addMouseListener(new MouseAdapter() {
-                @Override public void mouseEntered(MouseEvent e) {
-                    closeBtn.setBackground(theme.errorColor);
-                    closeBtn.setIcon(IconGenerator.getIcon(IconGenerator.Icon.CLOSE, DesignSystem.Sizes.ICON_SIZE_SM, Color.WHITE));
-                }
-                @Override public void mouseExited(MouseEvent e) {
-                    closeBtn.setBackground(theme.toolbarBackground);
-                    closeBtn.setIcon(IconGenerator.getIcon(IconGenerator.Icon.CLOSE, DesignSystem.Sizes.ICON_SIZE_SM, theme.textSecondary));
-                }
-            });
-
-            JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-            buttons.setOpaque(false);
-            buttons.add(closeBtn);
-            add(buttons, BorderLayout.EAST);
-
-            MouseAdapter drag = new MouseAdapter() {
-                @Override public void mousePressed(MouseEvent e) {
-                    if (e.getButton() == MouseEvent.BUTTON1) dragOffset = e.getPoint();
-                }
-                @Override public void mouseDragged(MouseEvent e) {
-                    if (dragOffset != null) {
-                        Point p = e.getLocationOnScreen();
-                        dialog.setLocation(p.x - dragOffset.x, p.y - dragOffset.y);
-                    }
-                }
-            };
-            addMouseListener(drag);
-            addMouseMotionListener(drag);
-            titleLabel.addMouseListener(drag);
-            titleLabel.addMouseMotionListener(drag);
-        }
-    }
 }
