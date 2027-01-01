@@ -47,7 +47,7 @@ public class MainWindow extends JFrame {
     private JList<Version> versionList;
     private DefaultListModel<Version> versionListModel;
     private VersionCardRenderer versionCardRenderer;
-    private JLabel statusLabel, javaLabel, userLabel;
+    private JLabel statusLabel, userLabel;
     private JProgressBar progressBar;
     private JScrollPane contentScroll;
     private String detectedJavaPath = "";
@@ -1110,17 +1110,6 @@ public class MainWindow extends JFrame {
         UIFactory.style(statusLabel, fontName, Font.PLAIN, 12);
         statusLabel.setForeground(theme.subtleText);
 
-        javaLabel = new JLabel("Java: Wird geprüft...");
-        UIFactory.style(javaLabel, fontName, Font.PLAIN, 12);
-        javaLabel.setForeground(theme.subtleText);
-        javaLabel.setHorizontalAlignment(SwingConstants.LEFT);
-
-        JPanel leftStatusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
-        leftStatusPanel.setOpaque(false);
-        leftStatusPanel.setBorder(UIScale.border(0, 12, 0, 12));
-        javaLabel.setToolTipText("Java wird geprüft");
-        leftStatusPanel.add(javaLabel);
-
         progressBar = new JProgressBar();
         progressBar.setVisible(false);
         progressBar.setIndeterminate(true);
@@ -1217,25 +1206,16 @@ public class MainWindow extends JFrame {
         rightSide.add(profileBtn);
         rightSide.add(playButton);
 
-        GridBagConstraints left = new GridBagConstraints();
-        left.gridx = 0;
-        left.gridy = 0;
-        left.weightx = 1.0;
-        left.weighty = 1.0;
-        left.anchor = GridBagConstraints.CENTER;
-        left.fill = GridBagConstraints.VERTICAL;
-        glassPanel.add(leftStatusPanel, left);
-
         GridBagConstraints center = new GridBagConstraints();
-        center.gridx = 1;
+        center.gridx = 0;
         center.gridy = 0;
-        center.weightx = 0.0;
+        center.weightx = 1.0;
         center.weighty = 1.0;
-        center.fill = GridBagConstraints.VERTICAL;
+        center.fill = GridBagConstraints.BOTH;
         glassPanel.add(progressPanel, center);
 
         GridBagConstraints right = new GridBagConstraints();
-        right.gridx = 2;
+        right.gridx = 1;
         right.gridy = 0;
         right.weightx = 0.0;
         right.weighty = 1.0;
@@ -1254,18 +1234,6 @@ public class MainWindow extends JFrame {
             statusLabel.setForeground(color);
             statusLabel.getParent().revalidate();
             statusLabel.getParent().repaint();
-        };
-        if (SwingUtilities.isEventDispatchThread()) update.run();
-        else SwingUtilities.invokeLater(update);
-    }
-
-    private void setJavaStatusText(String text, Color color) {
-        Runnable update = () -> {
-            javaLabel.setText(text);
-            javaLabel.setToolTipText(text);
-            javaLabel.setForeground(color);
-            javaLabel.getParent().revalidate();
-            javaLabel.getParent().repaint();
         };
         if (SwingUtilities.isEventDispatchThread()) update.run();
         else SwingUtilities.invokeLater(update);
@@ -1372,28 +1340,10 @@ public class MainWindow extends JFrame {
     private void updateJavaStatus() {
         ShutdownManager.getInstance().getExecutorService().submit(() -> {
             Optional<String> jp = JavaDetector.detectJavaPath();
-            ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
             if (jp.isPresent()) {
                 detectedJavaPath = jp.get();
-                SwingUtilities.invokeLater(() -> {
-                    String display = ConfigManager.getJavaPath();
-                    if (display.equals("auto")) {
-                        display = detectedJavaPath;
-                    }
-                    String normalized = display.replace("\\", "/");
-                    String shortDisplay = normalized.length() > 26
-                            ? "..." + normalized.substring(normalized.length() - 26)
-                            : normalized;
-                    setJavaStatusText(shortDisplay, theme.successColor);
-                    javaLabel.setToolTipText(normalized);
-                    updateLaunchButtonState();
-                });
-            } else {
-                SwingUtilities.invokeLater(() -> {
-                    setJavaStatusText("Nicht gefunden", theme.errorColor);
-                    updateLaunchButtonState();
-                });
             }
+            SwingUtilities.invokeLater(this::updateLaunchButtonState);
         });
     }
 
