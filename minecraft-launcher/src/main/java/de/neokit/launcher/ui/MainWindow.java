@@ -873,8 +873,7 @@ public class MainWindow extends JFrame {
             LoaderType type = (LoaderType) loaderCombo.getSelectedItem();
             String selected = versionList.getSelectedValue();
             if (type != null && selected != null) {
-                dialog.dispose();
-                showLoaderInstallProgress(type.getId(), selected);
+                showLoaderInstallProgress(type.getId(), selected, dialog);
             }
         });
 
@@ -932,71 +931,25 @@ public class MainWindow extends JFrame {
         }
     }
 
-    private void showLoaderInstallProgress(String loader, String baseVersion) {
-        ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
-        String fontName = ThemeManager.getSystemFontName();
+    private void showLoaderInstallProgress(String loader, String baseVersion, JDialog selectionDialog) {
         LoaderType type = LoaderType.fromId(loader);
         String display = type != null ? type.getDisplayName() : loader;
 
-        JDialog dialog = new JDialog(this, "Installing " + display + " Loader...", true);
-        dialog.setSize(UIScale.dim(430, 180));
-        dialog.setMinimumSize(UIScale.dim(320, 150));
-        dialog.setLocationRelativeTo(this);
-        ThemeManager.applyTheme(dialog);
-
-        JPanel panel = new JPanel(new BorderLayout(0, 14));
-        panel.setBackground(theme.background);
-        panel.setBorder(UIScale.border(20, 20, 20, 20));
-
-        WrapText title = new WrapText("Installing " + display + " Loader for \"" + baseVersion + "\"");
-        UIFactory.style(title, fontName, Font.BOLD, 13);
-        title.setForeground(theme.foreground);
-        title.setWrapToParentWidth(true);
-        panel.add(title, BorderLayout.NORTH);
-
-        JProgressBar bar = new JProgressBar();
-        bar.setIndeterminate(true);
-        bar.setStringPainted(true);
-        UIFactory.style(bar, fontName, Font.PLAIN, 11);
-        panel.add(bar, BorderLayout.CENTER);
-
-        WrapText sub = new WrapText("Fetching loader files for " + baseVersion + "...");
-        UIFactory.style(sub, fontName, Font.PLAIN, 11);
-        sub.setForeground(theme.subtleText);
-        sub.setWrapToParentWidth(true);
-        panel.add(sub, BorderLayout.SOUTH);
-
-        dialog.setContentPane(panel);
-
-        CompletableFuture.supplyAsync(() -> {
-            try {
+        InstallerProgressDialog.run(this, "Installing " + display + " Loader...",
+                "Fetching loader files for " + baseVersion + "...", callbacks -> {
                 Path mcDir = Paths.get(ConfigManager.getMinecraftDirectory());
-                LoaderManager.installLoader(loader, baseVersion, mcDir);
-                return LoaderManager.prepareLoaderVersion(baseVersion, loader, mcDir);
-            } catch (Exception ex) {
-                NeoKitLogger.error(display + " installation failed for " + baseVersion, ex);
-                return null;
-            }
-        }, ShutdownManager.getInstance().getExecutorService())
-                .orTimeout(15, java.util.concurrent.TimeUnit.MINUTES)
-                .exceptionally(ex -> {
-                    NeoKitLogger.warning(display + " installation timed out for " + baseVersion);
-                    return null;
-                }).thenAcceptAsync(loaderVersionId -> {
-            dialog.dispose();
+                LoaderManager.installLoader(loader, baseVersion, mcDir, callbacks);
+                callbacks.checkCancelled();
+                return LoaderManager.prepareLoaderVersion(baseVersion, loader, mcDir, callbacks);
+        }, loaderVersionId -> {
+            selectionDialog.dispose();
             if (loaderVersionId != null) {
                 JOptionPane.showMessageDialog(this,
                         display + " installed successfully.\nVersion \"" + loaderVersionId + "\" is now available.",
                         "Loader Installer", JOptionPane.INFORMATION_MESSAGE);
                 loadVersions();
-            } else {
-                JOptionPane.showMessageDialog(this,
-                        "Failed to install " + display + " for \"" + baseVersion + "\".\nCheck the launcher log for details.",
-                        "Error", JOptionPane.ERROR_MESSAGE);
             }
-        }, SwingUtilities::invokeLater);
-
-        dialog.setVisible(true);
+        }, error -> {}, () -> {});
     }
 
     private JTextField createDialogField(String label, String placeholder, ThemeManager.Theme theme, String fontName, JPanel parent) {
@@ -1442,68 +1395,18 @@ public class MainWindow extends JFrame {
     }
 
     private void showLoaderInstallProgress(String loader, String mcVersion, String jp, String authMode) {
-        ThemeManager.Theme theme = ThemeManager.getCurrentTheme();
-        String fontName = ThemeManager.getSystemFontName();
-
-        JDialog dialog = new JDialog(this, "Installing " + loader + " Loader...", true);
-        dialog.setSize(UIScale.dim(430, 180));
-        dialog.setMinimumSize(UIScale.dim(320, 150));
-        dialog.setLocationRelativeTo(this);
-        ThemeManager.applyTheme(dialog);
-
-        JPanel panel = new JPanel(new BorderLayout(0, 14));
-        panel.setBackground(theme.background);
-        panel.setBorder(UIScale.border(20, 20, 20, 20));
-
-        WrapText title = new WrapText("Installing " + loader + " for Minecraft " + mcVersion);
-        UIFactory.style(title, fontName, Font.BOLD, 13);
-        title.setForeground(theme.foreground);
-        title.setWrapToParentWidth(true);
-        panel.add(title, BorderLayout.NORTH);
-
-        JProgressBar bar = new JProgressBar();
-        bar.setIndeterminate(true);
-        bar.setStringPainted(true);
-        UIFactory.style(bar, fontName, Font.PLAIN, 11);
-        panel.add(bar, BorderLayout.CENTER);
-
-        WrapText sub = new WrapText("Downloading loader files into ./loaders/" + loader + "/ ...");
-        UIFactory.style(sub, fontName, Font.PLAIN, 11);
-        sub.setForeground(theme.subtleText);
-        sub.setWrapToParentWidth(true);
-        panel.add(sub, BorderLayout.SOUTH);
-
-        dialog.setContentPane(panel);
-
-        CompletableFuture.supplyAsync(() -> {
-            try {
+        InstallerProgressDialog.run(this, "Installing " + loader + " Loader...",
+                "Downloading loader files for Minecraft " + mcVersion + "...", callbacks -> {
                 Path mcDir = Paths.get(ConfigManager.getMinecraftDirectory());
-                LoaderManager.installLoader(loader, mcVersion, mcDir);
-                return LoaderManager.prepareLoaderVersion(mcVersion, loader, mcDir);
-            } catch (Exception ex) {
-                NeoKitLogger.error("Loader installation failed for " + loader + " / " + mcVersion, ex);
-                return null;
-            }
-        }, ShutdownManager.getInstance().getExecutorService())
-                .orTimeout(15, java.util.concurrent.TimeUnit.MINUTES)
-                .exceptionally(ex -> {
-                    NeoKitLogger.warning("Loader installation timed out for " + loader);
-                    return null;
-                })
-                .thenAcceptAsync(loaderVersionId -> {
-                    dialog.dispose();
+                LoaderManager.installLoader(loader, mcVersion, mcDir, callbacks);
+                callbacks.checkCancelled();
+                return LoaderManager.prepareLoaderVersion(mcVersion, loader, mcDir, callbacks);
+        }, loaderVersionId -> {
                     if (loaderVersionId != null) {
                         loadVersions();
                         launchVersion(loaderVersionId, jp, authMode);
-                    } else {
-                        resetLaunchUI();
-                        JOptionPane.showMessageDialog(this,
-                                "Failed to install \"" + loader + "\" for Minecraft " + mcVersion + ".\nCheck the launcher log for details.",
-                                "Loader Installation Failed", JOptionPane.ERROR_MESSAGE);
                     }
-                }, SwingUtilities::invokeLater);
-
-        dialog.setVisible(true);
+        }, error -> resetLaunchUI(), this::resetLaunchUI);
     }
 
     private void launchVersion(String versionId, String jp, String authMode) {

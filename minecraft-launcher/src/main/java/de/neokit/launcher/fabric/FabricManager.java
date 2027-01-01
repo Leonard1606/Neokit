@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.neokit.launcher.framework.ServiceRegistry;
+import de.neokit.launcher.service.InstallerCallbacks;
 import de.neokit.launcher.service.VersionFileService;
 import de.neokit.launcher.utils.NeoKitLogger;
 import de.neokit.launcher.version_manager.VersionManager;
@@ -38,6 +39,13 @@ public final class FabricManager {
     }
 
     public static String getLatestLoaderVersion(String gameVersion) throws IOException, InterruptedException {
+        return getLatestLoaderVersion(gameVersion, InstallerCallbacks.NONE);
+    }
+
+    public static String getLatestLoaderVersion(String gameVersion, InstallerCallbacks callbacks)
+            throws IOException, InterruptedException {
+        callbacks.checkCancelled();
+        callbacks.onStart("Checking Fabric loader availability...");
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(META_BASE_URL + "/versions/loader/" + gameVersion))
                 .header("User-Agent", USER_AGENT)
@@ -52,6 +60,7 @@ public final class FabricManager {
         JsonArray arr = JsonParser.parseString(res.body()).getAsJsonArray();
         String fallback = null;
         for (JsonElement el : arr) {
+            callbacks.checkCancelled();
             if (!el.isJsonObject()) continue;
             JsonObject o = el.getAsJsonObject();
             if (!o.has("loader") || !o.getAsJsonObject("loader").has("version")) continue;
@@ -65,6 +74,13 @@ public final class FabricManager {
     }
 
     public static JsonObject fetchProfileJson(String gameVersion, String loaderVersion) throws IOException, InterruptedException {
+        return fetchProfileJson(gameVersion, loaderVersion, InstallerCallbacks.NONE);
+    }
+
+    public static JsonObject fetchProfileJson(String gameVersion, String loaderVersion,
+                                              InstallerCallbacks callbacks) throws IOException, InterruptedException {
+        callbacks.checkCancelled();
+        callbacks.onStart("Fetching Fabric profile...");
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(META_BASE_URL + "/versions/loader/" + gameVersion + "/" + loaderVersion + "/profile/json"))
                 .header("User-Agent", USER_AGENT)
@@ -80,26 +96,37 @@ public final class FabricManager {
     }
 
     public static String prepareFabricVersion(String baseVersionId, Path mcDir) throws Exception {
+        return prepareFabricVersion(baseVersionId, mcDir, InstallerCallbacks.NONE);
+    }
+
+    public static String prepareFabricVersion(String baseVersionId, Path mcDir,
+                                              InstallerCallbacks callbacks) throws Exception {
+        callbacks.checkCancelled();
+        callbacks.onStart("Preparing Minecraft files for Fabric...");
         Path baseVersionDir = mcDir.resolve("versions").resolve(baseVersionId);
         Path baseJsonPath = baseVersionDir.resolve(baseVersionId + ".json");
         Path baseJarPath = baseVersionDir.resolve(baseVersionId + ".jar");
 
         if (!Files.exists(baseJsonPath) || !Files.exists(baseJarPath)) {
+            callbacks.checkCancelled();
             VersionFileService vfs = ServiceRegistry.getInstance().get(VersionFileService.class);
             var baseVersion = VersionManager.findVersion(baseVersionId)
                     .orElseThrow(() -> new IllegalStateException("Version not found: " + baseVersionId));
             Files.createDirectories(baseVersionDir);
             if (!Files.exists(baseJsonPath)) {
+                callbacks.checkCancelled();
                 if (baseVersion.getUrl() == null || baseVersion.getUrl().isEmpty()) {
                     throw new IllegalStateException("No version JSON available for: " + baseVersionId);
                 }
                 vfs.downloadVersionJson(baseVersion, baseVersionDir, baseJsonPath);
             }
             if (!Files.exists(baseJarPath)) {
+                callbacks.checkCancelled();
                 vfs.downloadClientJar(baseVersion, baseVersionDir, baseJarPath, baseJsonPath);
             }
         }
 
+        callbacks.checkCancelled();
         String fabricVersionId = baseVersionId + "-fabric";
         Path fabricVersionDir = mcDir.resolve("versions").resolve(fabricVersionId);
         Path fabricJsonPath = fabricVersionDir.resolve(fabricVersionId + ".json");
@@ -111,10 +138,12 @@ public final class FabricManager {
             return fabricVersionId;
         }
 
-        String loaderVersion = getLatestLoaderVersion(baseVersionId);
-        JsonObject profile = fetchProfileJson(baseVersionId, loaderVersion);
+        String loaderVersion = getLatestLoaderVersion(baseVersionId, callbacks);
+        callbacks.checkCancelled();
+        JsonObject profile = fetchProfileJson(baseVersionId, loaderVersion, callbacks);
         NeoKitLogger.info("Installing Fabric loader " + loaderVersion + " for " + baseVersionId);
 
+        callbacks.onStart("Building Fabric version profile...");
         JsonObject merged = flattenBaseJson(JsonParser.parseString(Files.readString(baseJsonPath)).getAsJsonObject(), mcDir);
         merged.addProperty("id", fabricVersionId);
         if (profile.has("mainClass")) {
@@ -174,6 +203,7 @@ public final class FabricManager {
         Files.writeString(fabricJsonPath, GSON.toJson(merged));
 
         if (Files.exists(baseJarPath)) {
+            callbacks.checkCancelled();
             Files.copy(baseJarPath, fabricJarPath, StandardCopyOption.REPLACE_EXISTING);
         }
 
@@ -182,17 +212,19 @@ public final class FabricManager {
         if (Files.isDirectory(baseModsDir)) {
             Files.createDirectories(fabricModsDir);
             try (var stream = Files.list(baseModsDir)) {
-                stream.filter(f -> f.getFileName().toString().endsWith(".jar")).forEach(p -> {
+                for (Path p : stream.filter(f -> f.getFileName().toString().endsWith(".jar")).toList()) {
+                    callbacks.checkCancelled();
                     Path dest = fabricModsDir.resolve(p.getFileName());
                     try {
                         if (!Files.exists(dest)) Files.copy(p, dest);
                     } catch (IOException e) {
                         NeoKitLogger.warning("Failed to copy mod " + p + ": " + e.getMessage());
                     }
-                });
+                }
             }
         }
 
+        callbacks.checkCancelled();
         VersionManager.registerFabricVersion(fabricVersionId, baseVersionId);
         NeoKitLogger.info("Created Fabric version: " + fabricVersionId + " (loader " + loaderVersion + ")");
         return fabricVersionId;

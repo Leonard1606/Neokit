@@ -1,6 +1,7 @@
 package de.neokit.launcher.mod;
 
 import de.neokit.launcher.config.ConfigManager;
+import de.neokit.launcher.service.InstallerCallbacks;
 import de.neokit.launcher.utils.DownloadUtils;
 import de.neokit.launcher.utils.NeoKitLogger;
 
@@ -55,6 +56,11 @@ public class ModPipeline {
 
     /** Stage 1+2: Validiert eine Quell-Datei und bestimmt Loader + Meta. */
     public static ModMeta readSource(Path file) throws ModInstallException {
+        return readSource(file, InstallerCallbacks.NONE);
+    }
+
+    public static ModMeta readSource(Path file, InstallerCallbacks callbacks) throws ModInstallException {
+        callbacks.checkCancelled();
         if (file == null || !Files.exists(file)) {
             throw new ModInstallException("Die Datei wurde nicht gefunden.");
         }
@@ -63,7 +69,9 @@ public class ModPipeline {
             throw new ModInstallException("Ungültiges Dateiformat: " + file.getFileName()
                     + ".\nEs werden nur .jar- oder .zip-Dateien unterstützt.");
         }
+        callbacks.onStart("Reading mod metadata...");
         ModMeta meta = ModMetaReader.readMeta(file);
+        callbacks.checkCancelled();
         if (meta == null) {
             throw new ModInstallException("In \"" + file.getFileName()
                     + "\" wurden keine Mod-Metadaten erkannt.\n"
@@ -144,14 +152,22 @@ public class ModPipeline {
     /** Stage 5: Vollständige lokale Installation (validieren -> kompatibilität -> kopieren -> registrieren). */
     public static InstallResult installLocal(Path sourceFile, Path targetModsDir, String mcVersion)
             throws ModInstallException {
-        ModMeta meta = readSource(sourceFile);
+        return installLocal(sourceFile, targetModsDir, mcVersion, InstallerCallbacks.NONE);
+    }
+
+    public static InstallResult installLocal(Path sourceFile, Path targetModsDir, String mcVersion,
+                                             InstallerCallbacks callbacks) throws ModInstallException {
+        ModMeta meta = readSource(sourceFile, callbacks);
         if (meta.isOptifine() && meta.isOptifineInstaller()) {
             throw new ModInstallException("Das ist ein OptiFine-Installer (erkannt an optifine/Installer.class).\n"
                     + "Bitte OptiFine über den OptiFine-Button installieren – die gepatchte Version wird automatisch erstellt.");
         }
 
+        callbacks.checkCancelled();
+        callbacks.onStart("Preparing the selected mods folder...");
         prepareTarget(targetModsDir);
         Path globalMods = globalModsDir();
+        callbacks.onStart("Checking mod compatibility...");
         InstallResult result = checkCompatibility(meta, mcVersion, targetModsDir, globalMods);
         if (result.hasErrors()) {
             throw new ModInstallException(result.getErrors().get(0));
@@ -159,8 +175,10 @@ public class ModPipeline {
 
         String fileName = targetFileName(sourceFile, meta);
         Path target = targetModsDir.resolve(fileName);
-        copyToTarget(sourceFile, target);
+        callbacks.checkCancelled();
+        copyToTarget(sourceFile, target, callbacks);
 
+        callbacks.checkCancelled();
         ModRegistry.Entry entry = buildEntry(target, meta, ModRegistry.SOURCE_LOCAL, null);
         ModRegistry.addOrUpdate(targetModsDir, entry);
         result.setFileName(fileName);
@@ -227,30 +245,77 @@ public class ModPipeline {
         return original;
     }
 
-    private static void copyToTarget(Path sourceFile, Path target) throws ModInstallException {
+    static void copyToTarget(Path sourceFile, Path target, InstallerCallbacks callbacks)
+            throws ModInstallException {
         String lower = sourceFile.getFileName().toString().toLowerCase(Locale.ROOT);
+        Path staged = target.resolveSibling(target.getFileName() + ".part");
+        boolean committed = false;
         try {
+            Files.deleteIfExists(staged);
             if (lower.endsWith(".zip")) {
-                extractFirstJar(sourceFile, target);
+                extractFirstJar(sourceFile, staged, callbacks);
             } else {
-                Files.copy(sourceFile, target, StandardCopyOption.REPLACE_EXISTING);
+                copyFile(sourceFile, staged, callbacks);
             }
+            callbacks.checkCancelled();
+            Files.move(staged, target, StandardCopyOption.REPLACE_EXISTING);
+            committed = true;
         } catch (IOException e) {
             throw new ModInstallException("Die Mod-Datei konnte nicht in den Mod-Ordner kopiert werden:\n"
                     + target + "\n" + e.getMessage());
+        } finally {
+            if (!committed) {
+                try {
+                    Files.deleteIfExists(staged);
+                } catch (IOException e) {
+                    NeoKitLogger.warning("Could not remove incomplete mod file " + staged + ": " + e.getMessage());
+                }
+            }
         }
     }
 
-    private static void extractFirstJar(Path zipFile, Path target) throws IOException {
+    private static void copyFile(Path source, Path target, InstallerCallbacks callbacks) throws IOException {
+        long total = Files.size(source);
+        long copied = 0;
+        try (var in = Files.newInputStream(source);
+             var out = Files.newOutputStream(target)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                callbacks.checkCancelled();
+                out.write(buffer, 0, read);
+                copied += read;
+                if (!callbacks.onProgress(copied, total, "Copying " + source.getFileName() + "...")) {
+                    callbacks.checkCancelled();
+                }
+            }
+        }
+    }
+
+    private static void extractFirstJar(Path zipFile, Path target, InstallerCallbacks callbacks) throws IOException {
         try (ZipFile zip = new ZipFile(zipFile.toFile())) {
             var entries = zip.entries();
             while (entries.hasMoreElements()) {
+                callbacks.checkCancelled();
                 ZipEntry e = entries.nextElement();
                 if (e.isDirectory()) continue;
                 String name = e.getName();
                 if (name.toLowerCase(Locale.ROOT).endsWith(".jar") && !name.contains("/")) {
                     try (InputStream is = zip.getInputStream(e)) {
-                        Files.copy(is, target, StandardCopyOption.REPLACE_EXISTING);
+                        long total = e.getSize();
+                        long copied = 0;
+                        try (var out = Files.newOutputStream(target)) {
+                            byte[] buffer = new byte[8192];
+                            int read;
+                            while ((read = is.read(buffer)) != -1) {
+                                callbacks.checkCancelled();
+                                out.write(buffer, 0, read);
+                                copied += read;
+                                if (!callbacks.onProgress(copied, total, "Extracting " + zipFile.getFileName() + "...")) {
+                                    callbacks.checkCancelled();
+                                }
+                            }
+                        }
                     }
                     return;
                 }

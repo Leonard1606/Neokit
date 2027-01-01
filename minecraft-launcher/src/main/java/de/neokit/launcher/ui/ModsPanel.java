@@ -18,13 +18,12 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.*;
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.*;
 import java.util.List;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 public class ModsPanel extends JPanel {
@@ -1030,7 +1029,7 @@ public class ModsPanel extends JPanel {
                         "No Fabric Version", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
                 if (choice != JOptionPane.YES_OPTION) return;
             }
-            finishInstallTo(ver, hit, primary, parentDialog, mcDirPath.resolve("mods"), target);
+            finishInstallTo(hit, primary, parentDialog, mcDirPath.resolve("mods"), target);
             return;
         }
 
@@ -1045,7 +1044,7 @@ public class ModsPanel extends JPanel {
         if ((wantsForge && targetIsForge) || (wantsFabric && targetIsFabric)
                 || (wantsForge && wantsFabric && (targetIsForge || targetIsFabric))
                 || loadersUnknown) {
-            finishInstallTo(ver, hit, primary, parentDialog, versionsDir.resolve(target).resolve("mods"), target);
+            finishInstallTo(hit, primary, parentDialog, versionsDir.resolve(target).resolve("mods"), target);
             return;
         }
 
@@ -1055,7 +1054,7 @@ public class ModsPanel extends JPanel {
                             + " is a Forge mod and needs a Forge version.\n\nInstall into the global mods folder instead?",
                     "Forge Required", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (choice != JOptionPane.YES_OPTION) return;
-            finishInstallTo(ver, hit, primary, parentDialog, mcDirPath.resolve("mods"), GLOBAL_MODS_TARGET);
+            finishInstallTo(hit, primary, parentDialog, mcDirPath.resolve("mods"), GLOBAL_MODS_TARGET);
             return;
         }
 
@@ -1064,7 +1063,7 @@ public class ModsPanel extends JPanel {
                     "Version \"" + target + "\" has no Fabric loader installed.\nFabric mods cannot load there.\n\nInstall into the global mods folder instead?",
                     "Fabric Required", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (choice != JOptionPane.YES_OPTION) return;
-            finishInstallTo(ver, hit, primary, parentDialog, mcDirPath.resolve("mods"), GLOBAL_MODS_TARGET);
+            finishInstallTo(hit, primary, parentDialog, mcDirPath.resolve("mods"), GLOBAL_MODS_TARGET);
             return;
         }
 
@@ -1072,194 +1071,72 @@ public class ModsPanel extends JPanel {
                 "Version \"" + target + "\" has no Fabric loader installed.\nFabric mods (e.g. ModMenu) cannot load in a vanilla version.\n\nInstall Fabric for \"" + target + "\" now?",
                 "Fabric Required", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (choice != JOptionPane.YES_OPTION) return;
-        installFabricFor(target, parentDialog, fabricId ->
-                finishInstallTo(ver, hit, primary, parentDialog, versionsDir.resolve(fabricId).resolve("mods"), fabricId));
+        installFabricFor(target, fabricId ->
+                finishInstallTo(hit, primary, parentDialog, versionsDir.resolve(fabricId).resolve("mods"), fabricId));
     }
 
-    private void finishInstallTo(ModrinthVersion ver, ModrinthSearchResult.Hit hit, ModrinthVersion.ModFile primary,
+    private void finishInstallTo(ModrinthSearchResult.Hit hit, ModrinthVersion.ModFile primary,
                                  JDialog parentDialog, Path modsDir, String target) {
         Path targetPath = modsDir.resolve(primary.getFilename());
-        parentDialog.dispose();
-        showInstallProgress(ver, hit, primary, targetPath, target);
+        showInstallProgress(hit, primary, targetPath, target, parentDialog);
     }
 
-    private void installFabricFor(String baseVersion, JDialog parentDialog, java.util.function.Consumer<String> onReady) {
-        JDialog progressDialog = new JDialog(parentDialog, "Installing Fabric Loader...", true);
-        progressDialog.setSize(UIScale.dim(420, 200));
-        progressDialog.setMinimumSize(UIScale.dim(320, 160));
-        progressDialog.setLocationRelativeTo(parentDialog);
-        ThemeManager.applyTheme(progressDialog);
-        ThemeManager.Theme dlgTheme = ThemeManager.getCurrentTheme();
-
-        JPanel panel = new JPanel(new BorderLayout(0, 14));
-        panel.setBackground(dlgTheme.background);
-        panel.setBorder(UIScale.border(20, 20, 20, 20));
-
-        JLabel title = new JLabel("Installing Fabric Loader");
-        UIFactory.style(title, fontName, Font.BOLD, 14);
-        title.setForeground(dlgTheme.textPrimary);
-        panel.add(title, BorderLayout.NORTH);
-
-        JPanel mid = new JPanel(new BorderLayout(0, 8));
-        mid.setOpaque(false);
-        WrapText sub = new WrapText("Preparing \"" + baseVersion + "-fabric\" from meta.fabricmc.net...");
-        UIFactory.style(sub, fontName, Font.PLAIN, 11);
-        sub.setForeground(dlgTheme.textSecondary);
-        sub.setWrapToParentWidth(true);
-        mid.add(sub, BorderLayout.NORTH);
-        JProgressBar bar = new JProgressBar();
-        bar.setIndeterminate(true);
-        bar.setStringPainted(true);
-        UIFactory.style(bar, fontName, Font.PLAIN, 11);
-        mid.add(bar, BorderLayout.SOUTH);
-        panel.add(mid, BorderLayout.CENTER);
-
-        progressDialog.setContentPane(panel);
-
-        CompletableFuture.supplyAsync(() -> {
-            try {
-                Path mcDir = Paths.get(ConfigManager.getMinecraftDirectory());
-                return FabricManager.prepareFabricVersion(baseVersion, mcDir);
-            } catch (Exception e) {
-                NeoKitLogger.error("Failed to install Fabric for " + baseVersion, e);
-                return null;
-            }
-        }).orTimeout(10, java.util.concurrent.TimeUnit.MINUTES)
-                .exceptionally(ex -> {
-                    NeoKitLogger.warning("Fabric installation timed out for " + baseVersion);
-                    return null;
-                }).thenAcceptAsync(fabricId -> {
-            progressDialog.dispose();
+    private void installFabricFor(String baseVersion, java.util.function.Consumer<String> onReady) {
+        InstallerProgressDialog.run(getOwnerFrame(), "Installing Fabric Loader...",
+                "Preparing \"" + baseVersion + "-fabric\"...",
+                callbacks -> FabricManager.prepareFabricVersion(baseVersion,
+                        Paths.get(ConfigManager.getMinecraftDirectory()), callbacks),
+                fabricId -> {
             if (fabricId != null) {
                 refreshInstallTargets();
                 installTargetSelector.setSelectedItem(fabricId);
                 onReady.accept(fabricId);
-            } else {
-                JOptionPane.showMessageDialog(parentDialog,
-                        "Failed to install Fabric for \"" + baseVersion + "\".\nCheck the launcher log for details.",
-                        "Error", JOptionPane.ERROR_MESSAGE);
             }
-        }, javax.swing.SwingUtilities::invokeLater);
-
-        progressDialog.setVisible(true);
+        }, error -> {}, () -> {});
     }
 
-    private void showInstallProgress(ModrinthVersion ver, ModrinthSearchResult.Hit hit,
-                                     ModrinthVersion.ModFile primary, Path targetPath, String target) {
-        JDialog progressDialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this),
-                "Installing " + hit.getTitle(), true);
-        progressDialog.setSize(UIScale.dim(480, 260));
-        progressDialog.setMinimumSize(UIScale.dim(360, 220));
-        progressDialog.setLocationRelativeTo(this);
-        ThemeManager.applyTheme(progressDialog);
-        ThemeManager.Theme dlgTheme = ThemeManager.getCurrentTheme();
-
-        JPanel panel = new JPanel(new BorderLayout(0, 14));
-        panel.setBackground(dlgTheme.background);
-        panel.setBorder(UIScale.border(20, 20, 20, 20));
-
-        WrapText title = new WrapText("Installing " + hit.getTitle());
-        UIFactory.style(title, fontName, Font.BOLD, 14);
-        title.setForeground(dlgTheme.textPrimary);
-        title.setWrapToParentWidth(true);
-        panel.add(title, BorderLayout.NORTH);
-
-        JPanel infoPanel = new JPanel();
-        infoPanel.setLayout(new BoxLayout(infoPanel, BoxLayout.Y_AXIS));
-        infoPanel.setOpaque(false);
-
-        WrapText fileLabel = new WrapText(primary.getFilename());
-        UIFactory.style(fileLabel, fontName, Font.PLAIN, 11);
-        fileLabel.setForeground(dlgTheme.textSecondary);
-        fileLabel.setWrapToParentWidth(true);
-        infoPanel.add(fileLabel);
-
-        WrapText targetLabel = new WrapText("to " + target);
-        UIFactory.style(targetLabel, fontName, Font.PLAIN, 11);
-        targetLabel.setForeground(dlgTheme.textSecondary);
-        targetLabel.setWrapToParentWidth(true);
-        infoPanel.add(targetLabel);
-
-        infoPanel.add(Box.createVerticalStrut(UIScale.px(8)));
-
-        JProgressBar bar = new JProgressBar(0, 100);
-        bar.setValue(0);
-        bar.setIndeterminate(true);
-        bar.setStringPainted(true);
-        UIFactory.style(bar, fontName, Font.PLAIN, 11);
-        infoPanel.add(bar);
-
-        infoPanel.add(Box.createVerticalStrut(UIScale.px(4)));
-
-        JLabel statusLabel = new JLabel("Preparing download...");
-        UIFactory.style(statusLabel, fontName, Font.PLAIN, 11);
-        statusLabel.setForeground(dlgTheme.textSecondary);
-        infoPanel.add(statusLabel);
-
-        panel.add(infoPanel, BorderLayout.CENTER);
-
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        actions.setOpaque(false);
-        JButton cancelBtn = UIFactory.createSmallButton("Cancel", dlgTheme, fontName, null);
-        actions.add(cancelBtn);
-        panel.add(actions, BorderLayout.SOUTH);
-
-        progressDialog.setContentPane(panel);
-
-        AtomicBoolean cancelled = new AtomicBoolean(false);
-        AtomicLong lastUpdate = new AtomicLong(0);
-        AtomicLong knownTotal = new AtomicLong(primary.getSize());
-        AtomicLong downloaded = new AtomicLong(0);
-
-        cancelBtn.addActionListener(e -> cancelled.set(true));
-
+    private void showInstallProgress(ModrinthSearchResult.Hit hit, ModrinthVersion.ModFile primary,
+                                     Path targetPath, String target, JDialog parentDialog) {
         String expectedSha1 = primary.getHashes() != null ? primary.getHashes().get("sha1") : null;
-        ModrinthApi.downloadFile(primary.getUrl(), targetPath, (d, total) -> {
-            if (cancelled.get()) return false;
-            if (total > 0) knownTotal.set(total);
-            downloaded.set(d);
-            long now = System.currentTimeMillis();
-            if (now - lastUpdate.get() < 80) return true;
-            lastUpdate.set(now);
-            SwingUtilities.invokeLater(() -> {
-                long t = knownTotal.get();
-                long dd = downloaded.get();
-                if (t > 0) {
-                    bar.setIndeterminate(false);
-                    int pct = (int) ((dd * 100) / t);
-                    bar.setValue(Math.min(100, pct));
-                    statusLabel.setText(formatBytes(dd) + " / " + formatBytes(t));
-                } else {
-                    statusLabel.setText("Downloading... " + formatBytes(dd));
-                }
-            });
-            return true;
-        }, expectedSha1).thenAcceptAsync(success -> {
-            SwingUtilities.invokeLater(() -> {
-                progressDialog.dispose();
-                if (success && !cancelled.get()) {
-                    registerModrinthMod(targetPath, primary, target);
-                }
-                scanInstalledMods();
-                refreshList();
-                if (cancelled.get()) {
-                    statusLabel.setText("Install cancelled: " + hit.getTitle());
-                } else if (success) {
-                    JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(this),
-                            "Successfully installed " + hit.getTitle() + "\n" + primary.getFilename() + "\nto " + target,
+        InstallerProgressDialog.run(getOwnerFrame(), "Installing " + hit.getTitle(),
+                "Preparing download of " + primary.getFilename() + "...", callbacks -> {
+                    callbacks.onStart("Downloading " + primary.getFilename() + "...");
+                    Path downloaded = ModrinthApi.downloadFileOrThrow(primary.getUrl(), targetPath,
+                            (bytes, total) -> callbacks.onProgress(bytes, total,
+                                    total > 0
+                                            ? "Downloading " + formatBytes(bytes) + " / " + formatBytes(total)
+                                            : "Downloading " + formatBytes(bytes)),
+                            expectedSha1).join();
+                    callbacks.checkCancelled();
+                    if (downloaded == null) {
+                        throw new IOException("The Modrinth download was cancelled before it completed.");
+                    }
+                    callbacks.onStart("Registering " + hit.getTitle() + "...");
+                    String mcVersion = GLOBAL_MODS_TARGET.equals(target)
+                            ? "" : ModPipeline.baseMinecraftVersion(target);
+                    return ModPipeline.registerDownloaded(downloaded, targetPath.getParent(), mcVersion,
+                            ModRegistry.SOURCE_MODRINTH, primary.getUrl());
+                }, result -> {
+                    parentDialog.dispose();
+                    scanInstalledMods();
+                    refreshList();
+                    StringBuilder message = new StringBuilder("Successfully installed " + hit.getTitle()
+                            + "\n" + primary.getFilename() + "\nto " + target);
+                    if (result.hasWarnings() || result.hasErrors()) {
+                        message.append("\n\nWarnings:");
+                        for (String warning : result.getWarnings()) message.append("\n - ").append(warning);
+                        for (String installError : result.getErrors()) message.append("\n - ").append(installError);
+                    }
+                    JOptionPane.showMessageDialog(getOwnerFrame(), message.toString(),
                             "Installed", JOptionPane.INFORMATION_MESSAGE);
-                } else {
-                    JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(this),
-                            "Failed to download " + hit.getTitle(), "Error", JOptionPane.ERROR_MESSAGE);
-                }
-                selectedMod = null;
-                detailPanel.removeAll();
-                detailPanel.revalidate();
-                detailPanel.repaint();
-            });
-        }, javax.swing.SwingUtilities::invokeLater);
-
-        progressDialog.setVisible(true);
+                    selectedMod = null;
+                    detailPanel.removeAll();
+                    detailPanel.revalidate();
+                    detailPanel.repaint();
+                }, error -> {
+                    scanInstalledMods();
+                    refreshList();
+                }, () -> {});
     }
 
     private static String getSideLabel(String clientSide, String serverSide) {
@@ -1343,21 +1220,9 @@ public class ModsPanel extends JPanel {
         if (file == null) return;
         Path source = file.toPath();
 
-        JDialog busy = showBusyDialog("Mod validieren...", "Lese Mod-Metadaten aus " + file.getName());
-        CompletableFuture.supplyAsync(() -> {
-            try {
-                return ModPipeline.readSource(source);
-            } catch (ModPipeline.ModInstallException e) {
-                NeoKitLogger.warning("Mod validation failed: " + e.getMessage());
-                return null;
-            }
-        }, ShutdownManager.getInstance().getExecutorService()).thenAcceptAsync(meta -> {
-            busy.dispose();
+        InstallerProgressDialog.run(getOwnerFrame(), "Validating mod...", "Reading " + file.getName() + "...",
+                callbacks -> ModPipeline.readSource(source, callbacks), meta -> {
             if (meta == null) {
-                JOptionPane.showMessageDialog(this,
-                        "Die Datei konnte nicht als Mod erkannt werden.\n"
-                                + "Gültig sind .jar/.zip-Dateien mit mods.toml, fabric.mod.json, quilt.mod.json oder mcmod.info.",
-                        "Mod nicht erkannt", JOptionPane.ERROR_MESSAGE);
                 return;
             }
             if (meta.isOptifineInstaller()) {
@@ -1367,7 +1232,7 @@ public class ModsPanel extends JPanel {
                 return;
             }
             proceedLocalInstall(source, meta);
-        }, javax.swing.SwingUtilities::invokeLater);
+        }, error -> {}, () -> {});
     }
 
     private void proceedLocalInstall(Path source, ModMeta meta) {
@@ -1394,31 +1259,21 @@ public class ModsPanel extends JPanel {
         final Path installDir = targetModsDir;
         final String installMcVersion = mcVersion;
 
-        JDialog busy = showBusyDialog("Installiere " + meta.getName() + "...", "Kopiere nach " + targetModsDir);
-        CompletableFuture.supplyAsync(() -> {
-            try {
-                return ModPipeline.installLocal(source, installDir, installMcVersion);
-            } catch (ModPipeline.ModInstallException e) {
-                NeoKitLogger.warning("Local install failed: " + e.getMessage());
-                return null;
-            }
-        }, ShutdownManager.getInstance().getExecutorService()).thenAcceptAsync(result -> {
-            busy.dispose();
+        InstallerProgressDialog.run(getOwnerFrame(), "Installing " + meta.getName() + "...",
+                "Installing into " + targetModsDir, callbacks ->
+                        ModPipeline.installLocal(source, installDir, installMcVersion, callbacks), result -> {
             scanInstalledMods();
             refreshList();
-            if (result == null) {
-                JOptionPane.showMessageDialog(this,
-                        "Die Mod konnte nicht installiert werden.\nDetails im Launcher-Log.",
-                        "Installation fehlgeschlagen", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
             StringBuilder msg = new StringBuilder("Mod erfolgreich installiert:\n" + result.getFileName());
             if (result.hasWarnings()) {
                 msg.append("\n\nHinweise:");
                 for (String w : result.getWarnings()) msg.append("\n - ").append(w);
             }
             JOptionPane.showMessageDialog(this, msg.toString(), "Installiert", JOptionPane.INFORMATION_MESSAGE);
-        }, javax.swing.SwingUtilities::invokeLater);
+        }, error -> {
+            scanInstalledMods();
+            refreshList();
+        }, () -> {});
     }
 
     private void refreshInstallTargets() {
@@ -1465,6 +1320,12 @@ public class ModsPanel extends JPanel {
         return selected instanceof String target ? target : GLOBAL_MODS_TARGET;
     }
 
+    private Frame getOwnerFrame() {
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        if (owner instanceof Frame frame) return frame;
+        throw new IllegalStateException("Mods panel is not attached to a frame");
+    }
+
     private String getTargetLoader(String target) {
         String loader = LoaderManager.getLoaderNameFromVersion(target);
         String mcDir = ConfigManager.getMinecraftDirectory();
@@ -1500,51 +1361,6 @@ public class ModsPanel extends JPanel {
             return targetIsFabric;
         }
         return true;
-    }
-
-    private JDialog showBusyDialog(String title, String text) {
-        JDialog dlg = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), title, true);
-        dlg.setSize(UIScale.dim(420, 180));
-        dlg.setMinimumSize(UIScale.dim(320, 140));
-        dlg.setLocationRelativeTo(this);
-        ThemeManager.applyTheme(dlg);
-        ThemeManager.Theme dlgTheme = ThemeManager.getCurrentTheme();
-        JPanel panel = new JPanel(new BorderLayout(0, 14));
-        panel.setBackground(dlgTheme.background);
-        panel.setBorder(UIScale.border(20, 20, 20, 20));
-        WrapText lbl = new WrapText(text);
-        UIFactory.style(lbl, fontName, Font.PLAIN, 11);
-        lbl.setForeground(dlgTheme.textSecondary);
-        lbl.setWrapToParentWidth(true);
-        panel.add(lbl, BorderLayout.NORTH);
-        JProgressBar bar = new JProgressBar();
-        bar.setIndeterminate(true);
-        UIFactory.style(bar, fontName, Font.PLAIN, 11);
-        panel.add(bar, BorderLayout.CENTER);
-        dlg.setContentPane(panel);
-        dlg.setVisible(true);
-        return dlg;
-    }
-
-    private void registerModrinthMod(Path jarFile, ModrinthVersion.ModFile primary, String target) {
-        Path targetModsDir = jarFile.getParent();
-        String mcVersion = GLOBAL_MODS_TARGET.equals(target) ? "" : ModPipeline.baseMinecraftVersion(target);
-        String url = primary.getUrl();
-        CompletableFuture.supplyAsync(() -> {
-            try {
-                return ModPipeline.registerDownloaded(jarFile, targetModsDir, mcVersion, ModRegistry.SOURCE_MODRINTH, url);
-            } catch (Exception e) {
-                NeoKitLogger.warning("Modrinth registry update failed: " + e.getMessage());
-                return null;
-            }
-        }, ShutdownManager.getInstance().getExecutorService()).thenAcceptAsync(result -> {
-            if (result != null && (result.hasWarnings() || !result.getErrors().isEmpty())) {
-                StringBuilder msg = new StringBuilder("Installiert, aber Hinweise zu \"" + result.getFileName() + "\":");
-                for (String w : result.getWarnings()) msg.append("\n - ").append(w);
-                for (String e : result.getErrors()) msg.append("\n - ").append(e);
-                JOptionPane.showMessageDialog(this, msg.toString(), "Installationshinweise", JOptionPane.WARNING_MESSAGE);
-            }
-        }, javax.swing.SwingUtilities::invokeLater);
     }
 
     private void loadModIcon(String url, JLabel label) {

@@ -313,4 +313,10 @@ public class ModrinthApi {
                     return false;
                 });
     }
+
+    public static CompletableFuture<java.nio.file.Path> downloadFileOrThrow(
+            String url, java.nio.file.Path targetPath, DownloadProgress progress, String expectedSha1) {
+        return de.neokit.launcher.utils.DownloadUtils.downloadFile(url, targetPath,
+                progress != null ? progress::onProgress : null, expectedSha1);
+    }
 }

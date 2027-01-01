@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.neokit.launcher.framework.ServiceRegistry;
+import de.neokit.launcher.service.InstallerCallbacks;
 import de.neokit.launcher.service.VersionFileService;
 import de.neokit.launcher.utils.DownloadUtils;
 import de.neokit.launcher.utils.NeoKitLogger;
@@ -27,6 +28,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletionException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -91,6 +94,13 @@ public final class LoaderManager {
     }
 
     public static InstalledLoader ensureInstalled(String loaderName, String mcVersion, Path mcDir) throws Exception {
+        return ensureInstalled(loaderName, mcVersion, mcDir, InstallerCallbacks.NONE);
+    }
+
+    public static InstalledLoader ensureInstalled(String loaderName, String mcVersion, Path mcDir,
+                                                  InstallerCallbacks callbacks) throws Exception {
+        callbacks = callbacks != null ? callbacks : InstallerCallbacks.NONE;
+        callbacks.checkCancelled();
         InstalledLoader existing = LoaderRegistry.find(loaderName, mcVersion);
         if (existing != null && isValid(existing)) {
             return existing;
@@ -98,7 +108,7 @@ public final class LoaderManager {
         if (existing != null) {
             NeoKitLogger.info("Loader " + loaderName + " for " + mcVersion + " is corrupted, reinstalling...");
         }
-        return installLoader(loaderName, mcVersion, mcDir);
+        return installLoader(loaderName, mcVersion, mcDir, callbacks);
     }
 
     public static InstalledLoader reinstallLoader(String loaderName, String mcVersion, Path mcDir) throws Exception {
@@ -107,10 +117,18 @@ public final class LoaderManager {
     }
 
     public static InstalledLoader installLoader(String loaderName, String mcVersion, Path mcDir) throws Exception {
+        return installLoader(loaderName, mcVersion, mcDir, InstallerCallbacks.NONE);
+    }
+
+    public static InstalledLoader installLoader(String loaderName, String mcVersion, Path mcDir,
+                                                InstallerCallbacks callbacks) throws Exception {
+        callbacks = callbacks != null ? callbacks : InstallerCallbacks.NONE;
+        callbacks.checkCancelled();
         LoaderType type = LoaderType.fromId(loaderName);
         if (type == null) {
             throw new IllegalStateException("Unsupported loader: " + loaderName);
         }
+        callbacks.onStart("Checking " + type.getDisplayName() + " availability...");
 
         String loaderVersion;
         String mainClass;
@@ -118,27 +136,31 @@ public final class LoaderManager {
 
         switch (type) {
             case FABRIC -> {
-                loaderVersion = latestFabricLoaderVersion(mcVersion);
-                profile = fetchProfileJson(FABRIC_META + "/versions/loader/" + mcVersion + "/" + loaderVersion + "/profile/json");
+                loaderVersion = latestFabricLoaderVersion(mcVersion, callbacks);
+                callbacks.checkCancelled();
+                profile = fetchProfileJson(FABRIC_META + "/versions/loader/" + mcVersion + "/" + loaderVersion + "/profile/json", callbacks);
                 mainClass = profileMainClass(profile, "net.fabricmc.loader.impl.launch.knot.KnotClient");
-                downloadProfileLibraries(FABRIC_MAVEN, profile, loaderName, loaderVersion, mcVersion);
+                downloadProfileLibraries(FABRIC_MAVEN, profile, loaderName, loaderVersion, mcVersion, callbacks);
             }
             case QUILT -> {
-                loaderVersion = latestQuiltLoaderVersion(mcVersion);
-                profile = fetchProfileJson(QUILT_META + "/versions/loader/" + mcVersion + "/" + loaderVersion + "/profile/json");
+                loaderVersion = latestQuiltLoaderVersion(mcVersion, callbacks);
+                callbacks.checkCancelled();
+                profile = fetchProfileJson(QUILT_META + "/versions/loader/" + mcVersion + "/" + loaderVersion + "/profile/json", callbacks);
                 mainClass = profileMainClass(profile, "org.quiltmc.loader.impl.launch.knot.KnotClient");
-                downloadProfileLibraries(QUILT_MAVEN, profile, loaderName, loaderVersion, mcVersion);
+                downloadProfileLibraries(QUILT_MAVEN, profile, loaderName, loaderVersion, mcVersion, callbacks);
             }
             case FORGE -> {
-                loaderVersion = latestForgeVersion(mcVersion);
-                Path installer = downloadForgeInstaller(mcVersion, loaderVersion);
+                loaderVersion = latestForgeVersion(mcVersion, callbacks);
+                Path installer = downloadForgeInstaller(mcVersion, loaderVersion, callbacks);
                 profile = extractVersionJsonFromInstaller(installer);
                 mainClass = profileMainClass(profile, "cpw.mods.modlauncher.Launcher");
-                downloadForgeLibraries(profile, loaderVersion, mcVersion);
+                downloadForgeLibraries(profile, loaderVersion, mcVersion, callbacks);
             }
             default -> throw new IllegalStateException("Unsupported loader: " + loaderName);
         }
 
+        callbacks.checkCancelled();
+        callbacks.onStart("Saving " + type.getDisplayName() + " profile...");
         saveProfile(loaderName, loaderVersion, mcVersion, profile);
 
         InstalledLoader installed = new InstalledLoader(loaderName, loaderVersion, mcVersion,
@@ -152,14 +174,11 @@ public final class LoaderManager {
         return LoaderRegistry.getLoadersDir().resolve(loaderName).resolve(loaderVersion);
     }
 
-    private static void saveProfile(String loaderName, String loaderVersion, String mcVersion, JsonObject profile) {
-        try {
-            Path target = loaderRoot(loaderName, loaderVersion).resolve(mcVersion).resolve("profile.json");
-            Files.createDirectories(target.getParent());
-            Files.writeString(target, GSON.toJson(profile));
-        } catch (IOException e) {
-            NeoKitLogger.warning("Failed to save loader profile: " + e.getMessage());
-        }
+    private static void saveProfile(String loaderName, String loaderVersion, String mcVersion, JsonObject profile)
+            throws IOException {
+        Path target = loaderRoot(loaderName, loaderVersion).resolve(mcVersion).resolve("profile.json");
+        Files.createDirectories(target.getParent());
+        Files.writeString(target, GSON.toJson(profile));
     }
 
     public static Path getInstalledProfilePath(String loaderName, String loaderVersion, String mcVersion) {
@@ -177,15 +196,16 @@ public final class LoaderManager {
         return fallback;
     }
 
-    private static String latestFabricLoaderVersion(String mcVersion) throws IOException {
-        JsonArray arr = parseArray(httpGetCached(FABRIC_META + "/versions/loader/" + mcVersion));
+    private static String latestFabricLoaderVersion(String mcVersion, InstallerCallbacks callbacks) throws IOException {
+        JsonArray arr = parseArray(httpGetCached(FABRIC_META + "/versions/loader/" + mcVersion, callbacks));
         return latestLoaderFromEntries(arr);
     }
 
-    private static String latestQuiltLoaderVersion(String mcVersion) throws IOException {
-        JsonArray arr = parseArray(httpGetCached(QUILT_META + "/versions/loader/" + mcVersion));
+    private static String latestQuiltLoaderVersion(String mcVersion, InstallerCallbacks callbacks) throws IOException {
+        JsonArray arr = parseArray(httpGetCached(QUILT_META + "/versions/loader/" + mcVersion, callbacks));
         String fallback = null;
         for (JsonElement el : arr) {
+            callbacks.checkCancelled();
             if (!el.isJsonObject()) continue;
             JsonObject o = el.getAsJsonObject();
             if (!o.has("loader") || !o.getAsJsonObject("loader").has("version")) continue;
@@ -213,12 +233,13 @@ public final class LoaderManager {
         throw new IOException("No Fabric loader available for this version");
     }
 
-    private static String latestForgeVersion(String mcVersion) throws IOException {
-        String body = httpGetCached(FORGE_MAVEN + "net/minecraftforge/forge/maven-metadata.xml");
+    private static String latestForgeVersion(String mcVersion, InstallerCallbacks callbacks) throws IOException {
+        String body = httpGetCached(FORGE_MAVEN + "net/minecraftforge/forge/maven-metadata.xml", callbacks);
         List<String> versions = new ArrayList<>();
         Matcher m = Pattern.compile("<version>([^<]+)</version>").matcher(body);
         String prefix = mcVersion + "-";
         while (m.find()) {
+            callbacks.checkCancelled();
             String v = m.group(1);
             if (v.startsWith(prefix)) versions.add(v);
         }
@@ -237,14 +258,21 @@ public final class LoaderManager {
         return versions.get(0);
     }
 
-    private static Path downloadForgeInstaller(String mcVersion, String loaderVersion) throws IOException {
+    private static Path downloadForgeInstaller(String mcVersion, String loaderVersion,
+                                               InstallerCallbacks callbacks) throws IOException {
+        callbacks.checkCancelled();
         Path dir = loaderRoot("forge", loaderVersion);
         Path target = dir.resolve("forge-" + loaderVersion + "-installer.jar");
         if (Files.exists(target) && Files.size(target) > 1000) return target;
         String url = FORGE_MAVEN + "net/minecraftforge/forge/" + loaderVersion + "/forge-" + loaderVersion + "-installer.jar";
         NeoKitLogger.info("Downloading Forge installer: " + url);
         Files.createDirectories(dir);
-        DownloadUtils.downloadFile(url, target).join();
+        callbacks.onStart("Downloading Forge installer...");
+        Path downloaded = DownloadUtils.downloadFile(url, target,
+                (done, total) -> callbacks.onProgress(done, total, "Downloading Forge installer..."), null)
+                .join();
+        callbacks.checkCancelled();
+        if (downloaded == null) throw new IOException("Forge installer download was cancelled.");
         return target;
     }
 
@@ -272,17 +300,22 @@ public final class LoaderManager {
         }
     }
 
-    private static void downloadForgeLibraries(JsonObject profile, String loaderVersion, String mcVersion) throws IOException {
+    private static void downloadForgeLibraries(JsonObject profile, String loaderVersion, String mcVersion,
+                                               InstallerCallbacks callbacks) throws IOException {
         JsonArray libraries = profile.has("libraries") ? profile.getAsJsonArray("libraries") : null;
         if (libraries == null) return;
         Path libsRoot = getInstalledLibrariesDir("forge", loaderVersion, mcVersion);
-        Path installer = downloadForgeInstaller(mcVersion, loaderVersion);
-        extractForgeUniversalJar(installer, libsRoot, loaderVersion);
-        int count = downloadLibraries(FORGE_MAVEN, List.of("https://libraries.minecraft.net/"), libraries, libsRoot, true);
+        Path installer = downloadForgeInstaller(mcVersion, loaderVersion, callbacks);
+        callbacks.checkCancelled();
+        extractForgeUniversalJar(installer, libsRoot, loaderVersion, callbacks);
+        int count = downloadLibraries(FORGE_MAVEN, List.of("https://libraries.minecraft.net/"),
+                libraries, libsRoot, true, callbacks);
         NeoKitLogger.info("Installed " + count + " Forge libraries for Minecraft " + mcVersion);
     }
 
-    private static void extractForgeUniversalJar(Path installerJar, Path libsRoot, String loaderVersion) throws IOException {
+    private static void extractForgeUniversalJar(Path installerJar, Path libsRoot, String loaderVersion,
+                                                 InstallerCallbacks callbacks) throws IOException {
+        callbacks.checkCancelled();
         String entryName = "forge-" + loaderVersion + "-universal.jar";
         Path target = libsRoot.resolve("net/minecraftforge/forge").resolve(loaderVersion).resolve(entryName);
         if (Files.exists(target)) return;
@@ -290,24 +323,44 @@ public final class LoaderManager {
             ZipEntry entry = zip.getEntry(entryName);
             if (entry == null) return;
             Files.createDirectories(target.getParent());
-            try (var is = zip.getInputStream(entry)) {
-                Files.copy(is, target, StandardCopyOption.REPLACE_EXISTING);
+            Path staged = target.resolveSibling(target.getFileName() + ".part");
+            boolean committed = false;
+            try {
+                try (var is = zip.getInputStream(entry);
+                     var out = Files.newOutputStream(staged)) {
+                    byte[] buffer = new byte[8192];
+                    int read;
+                    while ((read = is.read(buffer)) != -1) {
+                        callbacks.checkCancelled();
+                        out.write(buffer, 0, read);
+                    }
+                }
+                callbacks.checkCancelled();
+                Files.move(staged, target, StandardCopyOption.REPLACE_EXISTING);
+                committed = true;
+            } finally {
+                if (!committed) Files.deleteIfExists(staged);
             }
             NeoKitLogger.info("Extracted Forge universal jar: " + target);
         }
     }
 
-    private static void downloadProfileLibraries(String mavenBase, JsonObject profile, String loaderName, String loaderVersion, String mcVersion) throws IOException {
+    private static void downloadProfileLibraries(String mavenBase, JsonObject profile, String loaderName,
+                                                 String loaderVersion, String mcVersion,
+                                                 InstallerCallbacks callbacks) throws IOException {
         JsonArray libraries = profile.has("libraries") ? profile.getAsJsonArray("libraries") : null;
         if (libraries == null) return;
         Path libsRoot = getInstalledLibrariesDir(loaderName, loaderVersion, mcVersion);
-        int count = downloadLibraries(mavenBase, List.of(), libraries, libsRoot, false);
+        int count = downloadLibraries(mavenBase, List.of(), libraries, libsRoot, false, callbacks);
         NeoKitLogger.info("Installed " + count + " " + loaderName + " libraries for Minecraft " + mcVersion);
     }
 
-    private static int downloadLibraries(String defaultBase, List<String> fallbackBases, JsonArray libraries, Path libsRoot, boolean clientOnly) throws IOException {
+    private static int downloadLibraries(String defaultBase, List<String> fallbackBases, JsonArray libraries,
+                                         Path libsRoot, boolean clientOnly,
+                                         InstallerCallbacks callbacks) throws IOException {
         int count = 0;
         for (JsonElement el : libraries) {
+            callbacks.checkCancelled();
             if (!el.isJsonObject()) continue;
             JsonObject lib = el.getAsJsonObject();
             if (lib.has("rules") && !evaluateRules(lib.getAsJsonArray("rules"))) continue;
@@ -355,31 +408,52 @@ public final class LoaderManager {
             try {
                 Files.createDirectories(target.getParent());
                 NeoKitLogger.info("Downloading loader library: " + name);
-                DownloadUtils.downloadFile(url, target).join();
+                downloadLoaderFile(url, target, name, callbacks);
                 count++;
             } catch (Exception e) {
+                if (callbacks.isCancelled()) callbacks.checkCancelled();
                 boolean fallbackOk = false;
                 if (fromBase && !fallbackBases.isEmpty()) {
                     for (String fallbackBase : fallbackBases) {
+                        callbacks.checkCancelled();
                         String altUrl = fallbackBase + group.replace('.', '/') + "/" + artifact + "/" + ver + "/" + fileName;
                         try {
                             Files.deleteIfExists(target);
                             NeoKitLogger.info("Retrying loader library via " + fallbackBase + ": " + name);
-                            DownloadUtils.downloadFile(altUrl, target).join();
+                            downloadLoaderFile(altUrl, target, name, callbacks);
                             count++;
                             fallbackOk = true;
                             break;
                         } catch (Exception ex) {
+                            if (callbacks.isCancelled()) callbacks.checkCancelled();
                             Files.deleteIfExists(target);
                         }
                     }
                 }
                 if (!fallbackOk) {
-                    NeoKitLogger.warning("Failed to download loader library " + name + ": " + e.getMessage());
+                    throw new IOException("Failed to download loader library " + name, e);
                 }
             }
         }
         return count;
+    }
+
+    private static void downloadLoaderFile(String url, Path target, String name,
+                                           InstallerCallbacks callbacks) throws IOException {
+        callbacks.onStart("Downloading loader library " + name + "...");
+        try {
+            Path downloaded = DownloadUtils.downloadFile(url, target,
+                    (done, total) -> callbacks.onProgress(done, total, "Downloading " + name + "..."), null)
+                    .join();
+            callbacks.checkCancelled();
+            if (downloaded == null) {
+                throw new IOException("Download returned no file for loader library " + name);
+            }
+        } catch (CompletionException e) {
+            callbacks.checkCancelled();
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            throw new IOException("Failed to download loader library " + name + ": " + cause.getMessage(), cause);
+        }
     }
 
     private static boolean evaluateRules(JsonArray rules) {
@@ -413,8 +487,8 @@ public final class LoaderManager {
         return lastAction;
     }
 
-    private static JsonObject fetchProfileJson(String url) throws IOException {
-        String body = httpGetCached(url);
+    private static JsonObject fetchProfileJson(String url, InstallerCallbacks callbacks) throws IOException {
+        String body = httpGetCached(url, callbacks);
         JsonObject profile = JsonParser.parseString(body).getAsJsonObject();
         NeoKitLogger.info("Fetched loader profile from " + url);
         return profile;
@@ -424,10 +498,12 @@ public final class LoaderManager {
         return JsonParser.parseString(body).getAsJsonArray();
     }
 
-    private static String httpGetCached(String url) throws IOException {
+    private static String httpGetCached(String url, InstallerCallbacks callbacks) throws IOException {
         String cached = LoaderRegistry.readCache(url);
         Exception lastException = null;
         for (int attempt = 1; attempt <= 3; attempt++) {
+            callbacks.checkCancelled();
+            callbacks.onStart("Contacting loader metadata service...");
             try {
                 HttpRequest req = HttpRequest.newBuilder()
                         .uri(URI.create(url))
@@ -444,6 +520,10 @@ public final class LoaderManager {
                 lastException = new IOException("HTTP " + res.statusCode() + ": " + url);
                 NeoKitLogger.warning("Loader meta request returned HTTP " + res.statusCode() + ": " + url);
             } catch (Exception e) {
+                if (callbacks.isCancelled()) callbacks.checkCancelled();
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
                 lastException = e;
                 NeoKitLogger.warning("Loader meta request attempt " + attempt + "/3 failed (" + e.getMessage()
                         + "), using cached response if available");
@@ -457,22 +537,34 @@ public final class LoaderManager {
                 }
             }
         }
+        callbacks.checkCancelled();
         if (cached != null) return cached;
         throw new IOException("Failed to fetch " + url + " (offline and no cache available)", lastException);
     }
 
     public static String prepareLoaderVersion(String mcVersion, String loaderName, Path mcDir) throws Exception {
-        InstalledLoader loader = ensureInstalled(loaderName, mcVersion, mcDir);
-        return generateLoaderVersionProfile(mcVersion, loaderName, loader, mcDir);
+        return prepareLoaderVersion(mcVersion, loaderName, mcDir, InstallerCallbacks.NONE);
     }
 
-    private static String generateLoaderVersionProfile(String mcVersion, String loaderName, InstalledLoader loader, Path mcDir) throws Exception {
+    public static String prepareLoaderVersion(String mcVersion, String loaderName, Path mcDir,
+                                              InstallerCallbacks callbacks) throws Exception {
+        callbacks = callbacks != null ? callbacks : InstallerCallbacks.NONE;
+        callbacks.checkCancelled();
+        InstalledLoader loader = ensureInstalled(loaderName, mcVersion, mcDir, callbacks);
+        return generateLoaderVersionProfile(mcVersion, loaderName, loader, mcDir, callbacks);
+    }
+
+    private static String generateLoaderVersionProfile(String mcVersion, String loaderName, InstalledLoader loader,
+                                                        Path mcDir, InstallerCallbacks callbacks) throws Exception {
+        callbacks.checkCancelled();
+        callbacks.onStart("Preparing " + loaderName + " version profile...");
         String loaderVersionId = mcVersion + "-" + loaderName;
         Path versionDir = mcDir.resolve("versions").resolve(loaderVersionId);
         Path versionJsonPath = versionDir.resolve(loaderVersionId + ".json");
         Path versionJarPath = versionDir.resolve(loaderVersionId + ".jar");
 
         if (Files.exists(versionJsonPath) && Files.exists(versionJarPath)) {
+            callbacks.checkCancelled();
             if (!isLoaderVersionProfileValid(versionJsonPath, loader, mcVersion)) {
                 NeoKitLogger.info("Loader version " + loaderVersionId + " is outdated, regenerating...");
                 try { Files.deleteIfExists(versionJarPath); } catch (IOException ignored) {}
@@ -494,15 +586,18 @@ public final class LoaderManager {
         VersionFileService vfs = ServiceRegistry.getInstance().get(VersionFileService.class);
         Files.createDirectories(baseVersionDir);
         if (!Files.exists(baseJsonPath)) {
+            callbacks.checkCancelled();
             if (baseVersion == null || baseVersion.getUrl() == null || baseVersion.getUrl().isEmpty()) {
                 throw new IllegalStateException("No version JSON available for: " + mcVersion);
             }
             vfs.downloadVersionJson(baseVersion, baseVersionDir, baseJsonPath);
         }
         if (!Files.exists(baseJarPath)) {
+            callbacks.checkCancelled();
             vfs.downloadClientJar(baseVersion, baseVersionDir, baseJarPath, baseJsonPath);
         }
 
+        callbacks.checkCancelled();
         JsonObject baseJson = JsonParser.parseString(Files.readString(baseJsonPath)).getAsJsonObject();
         JsonObject merged = flattenBaseJson(baseJson, mcDir);
         merged.addProperty("id", loaderVersionId);
@@ -523,9 +618,11 @@ public final class LoaderManager {
         ensureLegacyLaunchwrapperLibraries(merged);
 
         Files.createDirectories(versionDir);
+        callbacks.checkCancelled();
         Files.writeString(versionJsonPath, GSON.toJson(merged));
         Files.copy(baseJarPath, versionJarPath, StandardCopyOption.REPLACE_EXISTING);
 
+        callbacks.checkCancelled();
         VersionManager.registerLoaderVersion(loaderVersionId, mcVersion, loaderName);
         NeoKitLogger.info("Created loader version profile: " + loaderVersionId);
         return loaderVersionId;

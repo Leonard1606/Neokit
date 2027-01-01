@@ -832,56 +832,16 @@ public class SettingsDialog extends JDialog {
 
     private void installLoaderWithProgress(String loader, String mcVersion, JPanel container, ThemeManager.Theme theme,
                                            String fontName, Font uiFont, Font boldFont, Font smallFont) {
-        JDialog dialog = new JDialog(this, "Installing " + loader + " Loader...", true);
-        dialog.setSize(UIScale.dim(430, 170));
-        dialog.setMinimumSize(UIScale.dim(320, 140));
-        dialog.setLocationRelativeTo(this);
-        ThemeManager.applyTheme(dialog);
-
-        JPanel panel = new JPanel(new BorderLayout(0, 14));
-        panel.setBackground(theme.background);
-        panel.setBorder(UIScale.border(20, 20, 20, 20));
-
-        WrapText title = new WrapText("Installing " + loader + " for Minecraft " + mcVersion);
-        UIFactory.style(title, fontName, Font.BOLD, 13);
-        title.setForeground(theme.foreground);
-        title.setWrapToParentWidth(true);
-        panel.add(title, BorderLayout.NORTH);
-
-        JProgressBar bar = new JProgressBar();
-        bar.setIndeterminate(true);
-        bar.setStringPainted(true);
-        UIFactory.style(bar, fontName, Font.PLAIN, 11);
-        panel.add(bar, BorderLayout.CENTER);
-
-        dialog.setContentPane(panel);
-
-        CompletableFuture.supplyAsync(() -> {
-            try {
+        InstallerProgressDialog.run(parentFrame, "Installing " + loader + " Loader...",
+                "Installing " + loader + " for Minecraft " + mcVersion + "...", callbacks -> {
                 Path mcDir = Paths.get(ConfigManager.getMinecraftDirectory());
-                return LoaderManager.installLoader(loader, mcVersion, mcDir);
-            } catch (Exception e) {
-                NeoKitLogger.error("Failed to install loader " + loader + " for " + mcVersion, e);
-                return null;
-            }
-        }, ShutdownManager.getInstance().getExecutorService())
-                .orTimeout(15, java.util.concurrent.TimeUnit.MINUTES)
-                .exceptionally(_ -> null)
-                .thenAcceptAsync(installed -> {
-                    dialog.dispose();
-                    if (installed != null) {
-                        renderInstalledLoaders(container, theme, fontName, uiFont, boldFont, smallFont);
-                        JOptionPane.showMessageDialog(this,
-                                "Loader \"" + loader + " " + installed.getVersion() + "\" for " + mcVersion + " installed.",
-                                "Installed", JOptionPane.INFORMATION_MESSAGE);
-                    } else {
-                        JOptionPane.showMessageDialog(this,
-                                "Failed to install \"" + loader + "\" for " + mcVersion + ".\nCheck the launcher log for details.",
-                                "Error", JOptionPane.ERROR_MESSAGE);
-                    }
-                }, SwingUtilities::invokeLater);
-
-        dialog.setVisible(true);
+                return LoaderManager.installLoader(loader, mcVersion, mcDir, callbacks);
+        }, installed -> {
+            renderInstalledLoaders(container, theme, fontName, uiFont, boldFont, smallFont);
+            JOptionPane.showMessageDialog(this,
+                    "Loader \"" + loader + " " + installed.getVersion() + "\" for " + mcVersion + " installed.",
+                    "Installed", JOptionPane.INFORMATION_MESSAGE);
+        }, error -> {}, () -> {});
     }
 
     private JPanel createFieldRow(String label, String description, ThemeManager.Theme theme,
