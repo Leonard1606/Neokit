@@ -1120,12 +1120,14 @@ public class MainWindow extends JFrame {
         JPanel progressPanel = new JPanel(new GridBagLayout());
         progressPanel.setOpaque(false);
         progressPanel.setBorder(UIScale.border(0, 12, 0, 12));
-        statusLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        statusLabel.setHorizontalAlignment(SwingConstants.LEFT);
         statusLabel.setToolTipText("Bereit");
         GridBagConstraints statusConstraints = new GridBagConstraints();
         statusConstraints.gridx = 0;
         statusConstraints.gridy = 0;
-        statusConstraints.anchor = GridBagConstraints.CENTER;
+        statusConstraints.weightx = 1.0;
+        statusConstraints.fill = GridBagConstraints.HORIZONTAL;
+        statusConstraints.anchor = GridBagConstraints.WEST;
         progressPanel.add(statusLabel, statusConstraints);
         GridBagConstraints progressConstraints = new GridBagConstraints();
         progressConstraints.gridx = 0;
