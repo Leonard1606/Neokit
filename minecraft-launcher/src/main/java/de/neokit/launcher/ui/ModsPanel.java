@@ -59,6 +59,7 @@ public class ModsPanel extends JPanel {
 
     private static final String[] LOADERS = {"All", "Fabric", "Forge", "Quilt", "NeoForge"};
     private static final int PAGE_SIZE = 20;
+    private static final String GLOBAL_MODS_TARGET = "Global mods/";
 
     private JPanel sidebar;
     private JPanel modListPanel;
@@ -71,7 +72,8 @@ public class ModsPanel extends JPanel {
     private JLabel statusLabel;
     private JProgressBar progressBar;
     private JButton loadMoreBtn;
-    private JButton installToVersionBtn;
+    private JComboBox<String> installTargetSelector;
+    private JButton openTargetFolderBtn;
     private JButton installLocalBtn;
     private java.util.List<JToggleButton> categoryButtons;
 
@@ -106,6 +108,7 @@ public class ModsPanel extends JPanel {
 
     public void refreshInstalledMods() {
         scanInstalledMods();
+        refreshInstallTargets();
     }
 
     private void scanInstalledMods() {
@@ -185,6 +188,7 @@ public class ModsPanel extends JPanel {
         split.setEnabled(true);
         add(split, BorderLayout.CENTER);
 
+        refreshInstallTargets();
         loadVersions();
         searchMods();
     }
@@ -290,13 +294,28 @@ public class ModsPanel extends JPanel {
         installLocalBtn.setBorder(UIScale.border(8, 16, 8, 16));
         installLocalBtn.addActionListener(e -> installLocalMod());
         headerButtons.add(installLocalBtn);
-        installToVersionBtn = UIFactory.createSecondaryButton("Install to Version", theme, fontName);
-        installToVersionBtn.setBorder(UIScale.border(8, 16, 8, 16));
-        installToVersionBtn.addActionListener(e -> showVersionPickerDialog());
-        headerButtons.add(installToVersionBtn);
         titleRow.add(headerButtons, BorderLayout.EAST);
 
         header.add(titleRow, BorderLayout.NORTH);
+
+        JPanel targetRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
+        targetRow.setOpaque(false);
+        JLabel targetLabel = new JLabel("Install to:");
+        UIFactory.style(targetLabel, fontName, Font.PLAIN, 12);
+        targetLabel.setForeground(theme.textSecondary);
+        targetRow.add(targetLabel);
+
+        installTargetSelector = new JComboBox<>();
+        UIFactory.styleComboBox(installTargetSelector, theme, fontName);
+        installTargetSelector.setPreferredSize(UIScale.dim(220, 36));
+        installTargetSelector.setToolTipText("Choose the Minecraft profile whose mods folder will receive new mods.");
+        targetRow.add(installTargetSelector);
+
+        openTargetFolderBtn = UIFactory.createSecondaryButton("Open Folder", theme, fontName);
+        openTargetFolderBtn.setBorder(UIScale.border(8, 16, 8, 16));
+        openTargetFolderBtn.addActionListener(e -> openSelectedModsFolder());
+        targetRow.add(openTargetFolderBtn);
+        header.add(targetRow, BorderLayout.CENTER);
 
         JPanel filterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 16));
         filterBar.setOpaque(false);
@@ -810,8 +829,11 @@ public class ModsPanel extends JPanel {
         loadingPanel.add(loadingBar);
         listPanel.add(loadingPanel);
 
-        String loader = currentLoader.isEmpty() ? null : currentLoader;
-        String version = currentVersion.isEmpty() ? null : currentVersion;
+        String target = getSelectedInstallTarget();
+        String loaderFilter = GLOBAL_MODS_TARGET.equals(target) ? currentLoader : getTargetLoader(target);
+        String versionFilter = GLOBAL_MODS_TARGET.equals(target) ? currentVersion : getTargetMinecraftVersion(target);
+        String loader = loaderFilter == null || loaderFilter.isEmpty() ? null : loaderFilter;
+        String version = versionFilter == null || versionFilter.isEmpty() ? null : versionFilter;
 
         ModrinthApi.getProjectVersions(hit.getSlug(), loader, version)
                 .orTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
@@ -874,12 +896,15 @@ public class ModsPanel extends JPanel {
         boolean hasGameMetadata = gameVersions != null && !gameVersions.isEmpty();
         if (!hasLoaderMetadata || !hasGameMetadata) return CompatibilityState.UNKNOWN;
 
-        if (!currentLoader.isEmpty()
-                && loaders.stream().noneMatch(loader -> loader.equalsIgnoreCase(currentLoader))) {
+        String target = getSelectedInstallTarget();
+        String targetLoader = GLOBAL_MODS_TARGET.equals(target) ? currentLoader : getTargetLoader(target);
+        String targetVersion = GLOBAL_MODS_TARGET.equals(target) ? currentVersion : getTargetMinecraftVersion(target);
+        if (targetLoader != null && !targetLoader.isEmpty()
+                && loaders.stream().noneMatch(loader -> loader.equalsIgnoreCase(targetLoader))) {
             return CompatibilityState.INCOMPATIBLE;
         }
-        if (!currentVersion.isEmpty()
-                && gameVersions.stream().noneMatch(gameVersion -> gameVersion.equalsIgnoreCase(currentVersion))) {
+        if (targetVersion != null && !targetVersion.isEmpty()
+                && gameVersions.stream().noneMatch(gameVersion -> gameVersion.equalsIgnoreCase(targetVersion))) {
             return CompatibilityState.INCOMPATIBLE;
         }
         return CompatibilityState.COMPATIBLE;
@@ -973,10 +998,7 @@ public class ModsPanel extends JPanel {
         installBtn.setFocusPainted(false);
         installBtn.setBorder(UIScale.border(4, 12, 4, 12));
         installBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        installBtn.addActionListener(e -> {
-            installMod(ver, hit, parentDialog);
-            parentDialog.dispose();
-        });
+        installBtn.addActionListener(e -> installMod(ver, hit, parentDialog));
         right.add(installBtn);
 
         row.add(right, BorderLayout.EAST);
@@ -989,30 +1011,17 @@ public class ModsPanel extends JPanel {
             return;
         }
         String mcDir = ConfigManager.getMinecraftDirectory();
+        if (mcDir == null || mcDir.isBlank()) {
+            JOptionPane.showMessageDialog(parentDialog, "No Minecraft directory configured", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
         Path versionsDir = Paths.get(mcDir, "versions");
-        List<String> versionDirs = new ArrayList<>();
-        if (Files.exists(versionsDir)) {
-            try (var stream = Files.list(versionsDir)) {
-                versionDirs = stream.filter(Files::isDirectory).map(p -> p.getFileName().toString()).sorted().collect(Collectors.toList());
-            } catch (Exception ignored) {}
-        }
-        String[] options;
-        if (versionDirs.isEmpty()) {
-            options = new String[]{"Global mods/"};
-        } else {
-            options = new String[versionDirs.size() + 1];
-            for (int i = 0; i < versionDirs.size(); i++) options[i] = versionDirs.get(i);
-            options[versionDirs.size()] = "Global mods/";
-        }
-        String target = (String) JOptionPane.showInputDialog(parentDialog,
-                "Install " + ver.getName() + " to:", "Select Target",
-                JOptionPane.QUESTION_MESSAGE, null, options, options[options.length - 1]);
-        if (target == null) return;
+        String target = getSelectedInstallTarget();
         Path mcDirPath = Paths.get(mcDir);
         ModrinthVersion.ModFile primary = ver.getFiles().stream()
                 .filter(ModrinthVersion.ModFile::isPrimary).findFirst().orElse(ver.getFiles().get(0));
 
-        if ("Global mods/".equals(target)) {
+        if (GLOBAL_MODS_TARGET.equals(target)) {
             List<String> modLoaders = ver.getLoaders();
             boolean wantsFabric = modLoaders.contains("fabric");
             if (wantsFabric && !FabricManager.hasFabricVersion(mcDirPath)) {
@@ -1046,7 +1055,7 @@ public class ModsPanel extends JPanel {
                             + " is a Forge mod and needs a Forge version.\n\nInstall into the global mods folder instead?",
                     "Forge Required", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (choice != JOptionPane.YES_OPTION) return;
-            finishInstallTo(ver, hit, primary, parentDialog, mcDirPath.resolve("mods"), "Global mods/");
+            finishInstallTo(ver, hit, primary, parentDialog, mcDirPath.resolve("mods"), GLOBAL_MODS_TARGET);
             return;
         }
 
@@ -1055,7 +1064,7 @@ public class ModsPanel extends JPanel {
                     "Version \"" + target + "\" has no Fabric loader installed.\nFabric mods cannot load there.\n\nInstall into the global mods folder instead?",
                     "Fabric Required", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (choice != JOptionPane.YES_OPTION) return;
-            finishInstallTo(ver, hit, primary, parentDialog, mcDirPath.resolve("mods"), "Global mods/");
+            finishInstallTo(ver, hit, primary, parentDialog, mcDirPath.resolve("mods"), GLOBAL_MODS_TARGET);
             return;
         }
 
@@ -1070,6 +1079,7 @@ public class ModsPanel extends JPanel {
     private void finishInstallTo(ModrinthVersion ver, ModrinthSearchResult.Hit hit, ModrinthVersion.ModFile primary,
                                  JDialog parentDialog, Path modsDir, String target) {
         Path targetPath = modsDir.resolve(primary.getFilename());
+        parentDialog.dispose();
         showInstallProgress(ver, hit, primary, targetPath, target);
     }
 
@@ -1121,6 +1131,8 @@ public class ModsPanel extends JPanel {
                 }).thenAcceptAsync(fabricId -> {
             progressDialog.dispose();
             if (fabricId != null) {
+                refreshInstallTargets();
+                installTargetSelector.setSelectedItem(fabricId);
                 onReady.accept(fabricId);
             } else {
                 JOptionPane.showMessageDialog(parentDialog,
@@ -1305,39 +1317,23 @@ public class ModsPanel extends JPanel {
         modListPanel.repaint();
     }
 
-    private void showVersionPickerDialog() {
+    private void openSelectedModsFolder() {
         String mcDir = ConfigManager.getMinecraftDirectory();
-        if (mcDir == null) {
+        if (mcDir == null || mcDir.isBlank()) {
             JOptionPane.showMessageDialog(this, "No Minecraft directory configured", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
-        Path versionsDir = Paths.get(mcDir, "versions");
-        if (!Files.exists(versionsDir)) {
-            JOptionPane.showMessageDialog(this, "No versions found. Create a version first.", "No Versions", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        List<String> versions;
-        try (var stream = Files.list(versionsDir)) {
-            versions = stream.filter(Files::isDirectory).map(p -> p.getFileName().toString()).sorted().collect(Collectors.toList());
+        String target = getSelectedInstallTarget();
+        Path modsDir = GLOBAL_MODS_TARGET.equals(target)
+                ? Paths.get(mcDir).resolve("mods")
+                : Paths.get(mcDir, "versions", target, "mods");
+        try {
+            Files.createDirectories(modsDir);
+            PlatformPaths.openPath(modsDir);
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "Failed to list versions: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        if (versions.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "No versions found. Create a version first.", "No Versions", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        String selected = (String) JOptionPane.showInputDialog(this,
-                "Select a version to install mods to:", "Install Mods to Version",
-                JOptionPane.QUESTION_MESSAGE, null, versions.toArray(), versions.get(versions.size() - 1));
-        if (selected != null) {
-            Path modsDir = versionsDir.resolve(selected).resolve("mods");
-            try {
-                Files.createDirectories(modsDir);
-                PlatformPaths.openPath(modsDir);
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(this, "Created mods directory at:\n" + modsDir, "Mods Folder", JOptionPane.INFORMATION_MESSAGE);
-            }
+            NeoKitLogger.error("Could not open mods folder " + modsDir, e);
+            JOptionPane.showMessageDialog(this, "Could not open mods folder:\n" + modsDir + "\n\n" + e.getMessage(),
+                    "Mods Folder", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -1375,10 +1371,14 @@ public class ModsPanel extends JPanel {
     }
 
     private void proceedLocalInstall(Path source, ModMeta meta) {
-        String target = pickInstallTarget(this, "Install " + meta.displaySummary() + " to:");
-        if (target == null) return;
-        Path mcDirPath = Paths.get(ConfigManager.getMinecraftDirectory());
-        Path targetModsDir = "Global mods/".equals(target)
+        String mcDir = ConfigManager.getMinecraftDirectory();
+        if (mcDir == null || mcDir.isBlank()) {
+            JOptionPane.showMessageDialog(this, "No Minecraft directory configured", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        String target = getSelectedInstallTarget();
+        Path mcDirPath = Paths.get(mcDir);
+        Path targetModsDir = GLOBAL_MODS_TARGET.equals(target)
                 ? mcDirPath.resolve("mods")
                 : mcDirPath.resolve("versions").resolve(target).resolve("mods");
 
@@ -1387,10 +1387,10 @@ public class ModsPanel extends JPanel {
                     "Version \"" + target + "\" ist für den Loader \"" + meta.getPrimaryLoader() + "\" nicht geeignet.\n\nIn den globalen Mods-Ordner installieren?",
                     "Loader-Kompatibilität", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (choice != JOptionPane.YES_OPTION) return;
-            target = "Global mods/";
+            target = GLOBAL_MODS_TARGET;
             targetModsDir = mcDirPath.resolve("mods");
         }
-        String mcVersion = "Global mods/".equals(target) ? "" : ModPipeline.baseMinecraftVersion(target);
+        String mcVersion = GLOBAL_MODS_TARGET.equals(target) ? "" : getTargetMinecraftVersion(target);
         final Path installDir = targetModsDir;
         final String installMcVersion = mcVersion;
 
@@ -1421,32 +1421,68 @@ public class ModsPanel extends JPanel {
         }, javax.swing.SwingUtilities::invokeLater);
     }
 
-    private String pickInstallTarget(Component parent, String prompt) {
+    private void refreshInstallTargets() {
+        if (installTargetSelector == null) return;
+        Object previousSelection = installTargetSelector.getSelectedItem();
+        String previousTarget = previousSelection instanceof String target ? target : null;
+        List<String> targets = new ArrayList<>();
         String mcDir = ConfigManager.getMinecraftDirectory();
-        if (mcDir == null) return null;
-        Path versionsDir = Paths.get(mcDir, "versions");
-        List<String> versionDirs = new ArrayList<>();
-        if (Files.exists(versionsDir)) {
-            try (var stream = Files.list(versionsDir)) {
-                versionDirs = stream.filter(Files::isDirectory).map(p -> p.getFileName().toString()).sorted().collect(Collectors.toList());
-            } catch (Exception ignored) {}
+        if (mcDir != null && !mcDir.isBlank()) {
+            Path versionsDir = Paths.get(mcDir, "versions");
+            if (Files.isDirectory(versionsDir)) {
+                try (var stream = Files.list(versionsDir)) {
+                    targets = stream.filter(Files::isDirectory)
+                            .filter(path -> Files.isRegularFile(
+                                    path.resolve(path.getFileName().toString() + ".json")))
+                            .map(path -> path.getFileName().toString())
+                            .sorted()
+                            .collect(Collectors.toList());
+                } catch (Exception e) {
+                    NeoKitLogger.warning("Failed to load installed versions for mod target selector: " + e.getMessage());
+                }
+            }
         }
-        String[] options;
-        if (versionDirs.isEmpty()) {
-            options = new String[]{"Global mods/"};
+        targets.add(GLOBAL_MODS_TARGET);
+
+        installTargetSelector.removeAllItems();
+        targets.forEach(installTargetSelector::addItem);
+        if (targets.contains(previousTarget)) {
+            installTargetSelector.setSelectedItem(previousTarget);
         } else {
-            options = new String[versionDirs.size() + 1];
-            for (int i = 0; i < versionDirs.size(); i++) options[i] = versionDirs.get(i);
-            options[versionDirs.size()] = "Global mods/";
+            Optional<String> loaderTarget = targets.stream()
+                    .filter(target -> !GLOBAL_MODS_TARGET.equals(target))
+                    .filter(target -> LoaderManager.isLoaderVersion(target, Paths.get(mcDir)))
+                    .findFirst();
+            String preferred = loaderTarget.orElse(
+                    targets.size() > 1 ? targets.get(0) : GLOBAL_MODS_TARGET);
+            installTargetSelector.setSelectedItem(preferred);
         }
-        return (String) JOptionPane.showInputDialog(parent, prompt, "Select Target",
-                JOptionPane.QUESTION_MESSAGE, null, options, options[options.length - 1]);
+    }
+
+    private String getSelectedInstallTarget() {
+        if (installTargetSelector == null) return GLOBAL_MODS_TARGET;
+        Object selected = installTargetSelector.getSelectedItem();
+        return selected instanceof String target ? target : GLOBAL_MODS_TARGET;
+    }
+
+    private String getTargetLoader(String target) {
+        String loader = LoaderManager.getLoaderNameFromVersion(target);
+        String mcDir = ConfigManager.getMinecraftDirectory();
+        if (loader == null && mcDir != null && !mcDir.isBlank()
+                && FabricManager.isFabricVersion(target, Paths.get(mcDir))) {
+            loader = "fabric";
+        }
+        return loader;
+    }
+
+    private String getTargetMinecraftVersion(String target) {
+        return ModPipeline.baseMinecraftVersion(target);
     }
 
     private boolean targetSupportsLoader(ModMeta meta, String target, Path mcDirPath) {
         List<String> loaders = meta.getLoaders();
         if (loaders.isEmpty() || loaders.contains(ModMeta.LOADER_UNKNOWN)) return true;
-        if ("Global mods/".equals(target)) return true;
+        if (GLOBAL_MODS_TARGET.equals(target)) return true;
         String lowerTarget = target.toLowerCase(Locale.ROOT);
         String targetLoader = LoaderManager.getLoaderNameFromVersion(target);
         boolean targetIsFabric = FabricManager.isFabricVersion(target, mcDirPath);
@@ -1492,7 +1528,7 @@ public class ModsPanel extends JPanel {
 
     private void registerModrinthMod(Path jarFile, ModrinthVersion.ModFile primary, String target) {
         Path targetModsDir = jarFile.getParent();
-        String mcVersion = "Global mods/".equals(target) ? "" : ModPipeline.baseMinecraftVersion(target);
+        String mcVersion = GLOBAL_MODS_TARGET.equals(target) ? "" : ModPipeline.baseMinecraftVersion(target);
         String url = primary.getUrl();
         CompletableFuture.supplyAsync(() -> {
             try {
