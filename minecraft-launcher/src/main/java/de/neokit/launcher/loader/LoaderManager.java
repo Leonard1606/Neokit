@@ -66,6 +66,55 @@ public final class LoaderManager {
         return l != null && isValid(l);
     }
 
+    public static Set<String> getSupportedMinecraftVersions(String loaderName) throws IOException {
+        LoaderType type = LoaderType.fromId(loaderName);
+        if (type == null) {
+            throw new IllegalArgumentException("Unsupported loader: " + loaderName);
+        }
+
+        String metadataUrl = switch (type) {
+            case FABRIC -> FABRIC_META + "/versions/game";
+            case QUILT -> QUILT_META + "/versions/game";
+            case FORGE -> FORGE_MAVEN + "net/minecraftforge/forge/maven-metadata.xml";
+        };
+        String body = httpGetCached(metadataUrl, InstallerCallbacks.NONE);
+        return parseSupportedMinecraftVersions(type, body);
+    }
+
+    static Set<String> parseSupportedMinecraftVersions(LoaderType type, String body) throws IOException {
+        Set<String> versions = new HashSet<>();
+        if (type == LoaderType.FABRIC || type == LoaderType.QUILT) {
+            try {
+                JsonArray entries = parseArray(body);
+                for (JsonElement entry : entries) {
+                    if (entry.isJsonObject() && entry.getAsJsonObject().has("version")) {
+                        versions.add(entry.getAsJsonObject().get("version").getAsString());
+                    }
+                }
+            } catch (RuntimeException e) {
+                throw new IOException("Invalid " + type.getDisplayName() + " game-version metadata", e);
+            }
+        } else if (type == LoaderType.FORGE) {
+            Matcher matcher = Pattern.compile("<version>([^<]+)</version>").matcher(body);
+            Pattern gameVersionPattern = Pattern.compile(
+                    "^(\\d+(?:\\.\\d+)+(?:-(?:pre|rc)\\d+)?)-.+$");
+            while (matcher.find()) {
+                String loaderVersion = matcher.group(1).trim();
+                Matcher gameVersion = gameVersionPattern.matcher(loaderVersion);
+                if (gameVersion.matches()) {
+                    versions.add(gameVersion.group(1));
+                }
+            }
+        } else {
+            throw new IllegalArgumentException("Unsupported loader: " + type);
+        }
+
+        if (versions.isEmpty()) {
+            throw new IOException("No supported Minecraft versions found for " + type.getDisplayName());
+        }
+        return Set.copyOf(versions);
+    }
+
     public static boolean isValid(InstalledLoader loader) {
         if (loader == null || loader.getPath() == null) return false;
         Path root = loader.toPath();

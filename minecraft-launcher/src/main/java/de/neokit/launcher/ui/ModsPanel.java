@@ -3,6 +3,7 @@ package de.neokit.launcher.ui;
 import de.neokit.launcher.config.ConfigManager;
 import de.neokit.launcher.fabric.FabricManager;
 import de.neokit.launcher.loader.LoaderManager;
+import de.neokit.launcher.loader.LoaderType;
 import de.neokit.launcher.mod.ModMeta;
 import de.neokit.launcher.mod.ModPipeline;
 import de.neokit.launcher.mod.ModRegistry;
@@ -90,7 +91,7 @@ public class ModsPanel extends JPanel {
     private javax.swing.Timer debounceTimer;
     private long searchRequestId;
 
-    private enum CompatibilityState {
+    enum CompatibilityState {
         COMPATIBLE,
         INCOMPATIBLE,
         UNKNOWN
@@ -834,20 +835,51 @@ public class ModsPanel extends JPanel {
         String loader = loaderFilter == null || loaderFilter.isEmpty() ? null : loaderFilter;
         String version = versionFilter == null || versionFilter.isEmpty() ? null : versionFilter;
 
-        ModrinthApi.getProjectVersions(hit.getSlug(), loader, version)
+        loadProjectVersions(hit, dialog, dlgTheme, listPanel, loader, version);
+
+        dialog.setVisible(true);
+    }
+
+    private void loadProjectVersions(ModrinthSearchResult.Hit hit, JDialog dialog, ThemeManager.Theme dlgTheme,
+                                     JPanel listPanel, String loader, String gameVersion) {
+        listPanel.removeAll();
+        JLabel loading = new JLabel("Loading versions...");
+        UIFactory.style(loading, fontName, Font.PLAIN, 12);
+        loading.setForeground(dlgTheme.textSecondary);
+        listPanel.add(loading);
+        listPanel.revalidate();
+        listPanel.repaint();
+
+        ModrinthApi.getProjectVersions(hit.getSlug(), loader, gameVersion)
                 .orTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                .exceptionally(ex -> {
-                    NeoKitLogger.warning("Failed to load versions for " + hit.getSlug() + ": " + ex.getMessage());
-                    return java.util.Collections.emptyList();
-                })
-                .thenAcceptAsync(versions -> {
-                    SwingUtilities.invokeLater(() -> {
+                .whenComplete((versions, error) -> SwingUtilities.invokeLater(() -> {
+                    if (!dialog.isDisplayable()) return;
+                    listPanel.removeAll();
+                    if (error != null) {
+                        Throwable cause = error;
+                        while (cause.getCause() != null
+                                && (cause instanceof java.util.concurrent.CompletionException
+                                || cause instanceof java.util.concurrent.ExecutionException)) {
+                            cause = cause.getCause();
+                        }
+                        NeoKitLogger.error("Failed to load versions for " + hit.getSlug(), cause);
+                        String detail = cause.getMessage() == null
+                                ? cause.getClass().getSimpleName() : cause.getMessage();
+                        JLabel failed = new JLabel("Could not load versions: " + detail);
+                        UIFactory.style(failed, fontName, Font.PLAIN, 12);
+                        failed.setForeground(dlgTheme.errorColor);
+                        listPanel.add(failed);
+                        JButton retry = UIFactory.createSmallButton("Retry", dlgTheme, fontName, null);
+                        retry.setAlignmentX(Component.LEFT_ALIGNMENT);
+                        retry.addActionListener(e -> loadProjectVersions(hit, dialog, dlgTheme, listPanel, loader, gameVersion));
+                        listPanel.add(Box.createVerticalStrut(UIScale.px(8)));
+                        listPanel.add(retry);
+                    } else {
                         List<ModrinthVersion> sorted = new ArrayList<>(versions);
                         sorted.sort(Comparator.comparing(ModrinthVersion::getDatePublished,
                                 Comparator.nullsLast(Comparator.reverseOrder())));
-                        listPanel.removeAll();
                         if (sorted.isEmpty()) {
-                            JLabel empty = new JLabel("No versions available");
+                            JLabel empty = new JLabel("No compatible versions are available for this selection.");
                             UIFactory.style(empty, fontName, Font.PLAIN, 12);
                             empty.setForeground(dlgTheme.textSecondary);
                             listPanel.add(empty);
@@ -860,12 +892,10 @@ public class ModsPanel extends JPanel {
                             });
                             renderVersionBatch(sorted, 0, 40, listPanel, hit, dialog, dlgTheme, loadMoreBtn, shown);
                         }
-                        listPanel.revalidate();
-                        listPanel.repaint();
-                    });
-                }, javax.swing.SwingUtilities::invokeLater);
-
-        dialog.setVisible(true);
+                    }
+                    listPanel.revalidate();
+                    listPanel.repaint();
+                }));
     }
 
     private void renderVersionBatch(List<ModrinthVersion> sorted, int start, int count,
@@ -889,24 +919,36 @@ public class ModsPanel extends JPanel {
     private CompatibilityState getCompatibilityState(ModrinthVersion version) {
         if (version == null) return CompatibilityState.UNKNOWN;
 
-        List<String> loaders = version.getLoaders();
-        List<String> gameVersions = version.getGameVersions();
-        boolean hasLoaderMetadata = loaders != null && !loaders.isEmpty();
-        boolean hasGameMetadata = gameVersions != null && !gameVersions.isEmpty();
-        if (!hasLoaderMetadata || !hasGameMetadata) return CompatibilityState.UNKNOWN;
-
         String target = getSelectedInstallTarget();
         String targetLoader = GLOBAL_MODS_TARGET.equals(target) ? currentLoader : getTargetLoader(target);
         String targetVersion = GLOBAL_MODS_TARGET.equals(target) ? currentVersion : getTargetMinecraftVersion(target);
-        if (targetLoader != null && !targetLoader.isEmpty()
-                && loaders.stream().noneMatch(loader -> loader.equalsIgnoreCase(targetLoader))) {
-            return CompatibilityState.INCOMPATIBLE;
+        return evaluateCompatibility(version.getLoaders(), version.getGameVersions(), targetLoader, targetVersion);
+    }
+
+    static CompatibilityState evaluateCompatibility(List<String> loaders, List<String> gameVersions,
+                                                    String targetLoader, String targetVersion) {
+        boolean unknown = false;
+
+        if (targetLoader != null && !targetLoader.isEmpty()) {
+            if (loaders.isEmpty()) {
+                unknown = true;
+            } else if (loaders.stream().noneMatch(loader -> loader.equalsIgnoreCase(targetLoader))) {
+                return CompatibilityState.INCOMPATIBLE;
+            }
+        } else if (!loaders.isEmpty()) {
+            unknown = true;
         }
-        if (targetVersion != null && !targetVersion.isEmpty()
-                && gameVersions.stream().noneMatch(gameVersion -> gameVersion.equalsIgnoreCase(targetVersion))) {
-            return CompatibilityState.INCOMPATIBLE;
+
+        if (targetVersion != null && !targetVersion.isEmpty()) {
+            if (gameVersions.isEmpty()) {
+                unknown = true;
+            } else if (gameVersions.stream().noneMatch(gameVersion -> gameVersion.equalsIgnoreCase(targetVersion))) {
+                return CompatibilityState.INCOMPATIBLE;
+            }
+        } else {
+            unknown = true;
         }
-        return CompatibilityState.COMPATIBLE;
+        return unknown ? CompatibilityState.UNKNOWN : CompatibilityState.COMPATIBLE;
     }
 
     private JPanel createVersionRow(ModrinthVersion ver, ModrinthSearchResult.Hit hit, JDialog parentDialog, ThemeManager.Theme dlgTheme) {
@@ -997,6 +1039,10 @@ public class ModsPanel extends JPanel {
         installBtn.setFocusPainted(false);
         installBtn.setBorder(UIScale.border(4, 12, 4, 12));
         installBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        installBtn.setEnabled(compatibility != CompatibilityState.INCOMPATIBLE);
+        if (compatibility == CompatibilityState.INCOMPATIBLE) {
+            installBtn.setToolTipText("Choose a compatible Minecraft version and loader before installing.");
+        }
         installBtn.addActionListener(e -> installMod(ver, hit, parentDialog));
         right.add(installBtn);
 
@@ -1019,60 +1065,92 @@ public class ModsPanel extends JPanel {
         Path mcDirPath = Paths.get(mcDir);
         ModrinthVersion.ModFile primary = ver.getFiles().stream()
                 .filter(ModrinthVersion.ModFile::isPrimary).findFirst().orElse(ver.getFiles().get(0));
+        CompatibilityState compatibility = getCompatibilityState(ver);
+        if (compatibility == CompatibilityState.INCOMPATIBLE) {
+            JOptionPane.showMessageDialog(parentDialog,
+                    "This release does not support the selected Minecraft version or loader.\n"
+                            + "Choose a compatible target before installing it.",
+                    "Incompatible Mod Version", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        List<String> modLoaders = ver.getLoaders().stream()
+                .map(loader -> loader.toLowerCase(Locale.ROOT))
+                .distinct()
+                .toList();
+        String targetLoader = GLOBAL_MODS_TARGET.equals(target) ? currentLoader : getTargetLoader(target);
+        boolean willInstallLoader = !GLOBAL_MODS_TARGET.equals(target)
+                && (targetLoader == null || targetLoader.isBlank()) && !modLoaders.isEmpty();
+        if (compatibility == CompatibilityState.UNKNOWN
+                && (!willInstallLoader || ver.getGameVersions().isEmpty())) {
+            int choice = JOptionPane.showConfirmDialog(parentDialog,
+                    "Compatibility cannot be fully verified because the release or target is missing loader/version metadata.\n\n"
+                            + "Install this release anyway?",
+                    "Compatibility Unknown", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (choice != JOptionPane.YES_OPTION) return;
+        }
 
         if (GLOBAL_MODS_TARGET.equals(target)) {
-            List<String> modLoaders = ver.getLoaders();
-            boolean wantsFabric = modLoaders.contains("fabric");
-            if (wantsFabric && !FabricManager.hasFabricVersion(mcDirPath)) {
+            if (!modLoaders.isEmpty()) {
                 int choice = JOptionPane.showConfirmDialog(parentDialog,
-                        "No Fabric version is installed.\nFabric mods (e.g. ModMenu) only load in a Fabric version.\n\nInstall into the global mods folder anyway?",
-                        "No Fabric Version", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                        "This release targets " + String.join(", ", modLoaders)
+                                + ". The global mods folder is shared by profiles and cannot guarantee loader or Minecraft-version compatibility.\n\n"
+                                + "Install there anyway?",
+                        "Global Mods Compatibility", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
                 if (choice != JOptionPane.YES_OPTION) return;
             }
             finishInstallTo(hit, primary, parentDialog, mcDirPath.resolve("mods"), target);
             return;
         }
 
-        List<String> modLoaders = ver.getLoaders();
-        boolean wantsFabric = modLoaders.contains("fabric");
-        boolean wantsForge = modLoaders.contains("forge");
-        boolean loadersUnknown = modLoaders.isEmpty();
-        String targetLoader = LoaderManager.getLoaderNameFromVersion(target);
-        boolean targetIsFabric = FabricManager.isFabricVersion(target, mcDirPath);
-        boolean targetIsForge = "forge".equals(targetLoader);
-
-        if ((wantsForge && targetIsForge) || (wantsFabric && targetIsFabric)
-                || (wantsForge && wantsFabric && (targetIsForge || targetIsFabric))
-                || loadersUnknown) {
+        if (modLoaders.isEmpty() || (targetLoader != null && modLoaders.contains(targetLoader))) {
             finishInstallTo(hit, primary, parentDialog, versionsDir.resolve(target).resolve("mods"), target);
             return;
         }
 
-        if (wantsForge && !wantsFabric) {
-            int choice = JOptionPane.showConfirmDialog(parentDialog,
-                    "Version \"" + target + "\" has no Forge loader installed.\n" + ver.getName()
-                            + " is a Forge mod and needs a Forge version.\n\nInstall into the global mods folder instead?",
-                    "Forge Required", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-            if (choice != JOptionPane.YES_OPTION) return;
-            finishInstallTo(hit, primary, parentDialog, mcDirPath.resolve("mods"), GLOBAL_MODS_TARGET);
+        if (targetLoader != null) {
+            JOptionPane.showMessageDialog(parentDialog,
+                    "This release supports " + String.join(", ", modLoaders)
+                            + ", but the selected profile uses " + targetLoader + ".\n"
+                            + "Select a compatible profile instead.",
+                    "Incompatible Loader", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
-        if (targetIsForge || target.endsWith("-OptiFine")) {
-            int choice = JOptionPane.showConfirmDialog(parentDialog,
-                    "Version \"" + target + "\" has no Fabric loader installed.\nFabric mods cannot load there.\n\nInstall into the global mods folder instead?",
-                    "Fabric Required", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-            if (choice != JOptionPane.YES_OPTION) return;
-            finishInstallTo(hit, primary, parentDialog, mcDirPath.resolve("mods"), GLOBAL_MODS_TARGET);
+        List<String> installableLoaders = modLoaders.stream()
+                .filter(loader -> LoaderType.fromId(loader) != null)
+                .toList();
+        if (installableLoaders.isEmpty()) {
+            JOptionPane.showMessageDialog(parentDialog,
+                    "This release requires an unsupported loader: " + String.join(", ", modLoaders) + ".",
+                    "Unsupported Loader", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
+        String loaderToInstall = chooseLoaderForMod(installableLoaders, parentDialog);
+        if (loaderToInstall == null) return;
+        String displayName = LoaderType.fromId(loaderToInstall).getDisplayName();
         int choice = JOptionPane.showConfirmDialog(parentDialog,
-                "Version \"" + target + "\" has no Fabric loader installed.\nFabric mods (e.g. ModMenu) cannot load in a vanilla version.\n\nInstall Fabric for \"" + target + "\" now?",
-                "Fabric Required", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                "Version \"" + target + "\" does not have a mod loader installed.\n"
+                        + "This release supports " + String.join(", ", modLoaders) + ".\n\n"
+                        + "Install " + displayName + " for Minecraft "
+                        + getTargetMinecraftVersion(target) + " and install the mod there?",
+                displayName + " Required", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (choice != JOptionPane.YES_OPTION) return;
-        installFabricFor(target, fabricId ->
-                finishInstallTo(hit, primary, parentDialog, versionsDir.resolve(fabricId).resolve("mods"), fabricId));
+        installLoaderFor(getTargetMinecraftVersion(target), loaderToInstall, loaderVersionId ->
+                finishInstallTo(hit, primary, parentDialog,
+                        versionsDir.resolve(loaderVersionId).resolve("mods"), loaderVersionId));
+    }
+
+    private String chooseLoaderForMod(List<String> availableLoaders, JDialog parentDialog) {
+        if (availableLoaders.size() == 1) return availableLoaders.get(0);
+        String preferred = currentLoader == null ? "" : currentLoader.toLowerCase(Locale.ROOT);
+        if (availableLoaders.contains(preferred)) return preferred;
+        Object selected = JOptionPane.showInputDialog(parentDialog,
+                "Choose which supported loader to install:",
+                "Select Mod Loader", JOptionPane.QUESTION_MESSAGE, null,
+                availableLoaders.toArray(), availableLoaders.get(0));
+        return selected instanceof String loader ? loader : null;
     }
 
     private void finishInstallTo(ModrinthSearchResult.Hit hit, ModrinthVersion.ModFile primary,
@@ -1081,16 +1159,21 @@ public class ModsPanel extends JPanel {
         showInstallProgress(hit, primary, targetPath, target, parentDialog);
     }
 
-    private void installFabricFor(String baseVersion, java.util.function.Consumer<String> onReady) {
-        InstallerProgressDialog.run(getOwnerFrame(), "Installing Fabric Loader...",
-                "Preparing \"" + baseVersion + "-fabric\"...",
-                callbacks -> FabricManager.prepareFabricVersion(baseVersion,
+    private void installLoaderFor(String baseVersion, String loader,
+                                  java.util.function.Consumer<String> onReady) {
+        LoaderType type = LoaderType.fromId(loader);
+        if (type == null) {
+            throw new IllegalArgumentException("Unsupported loader: " + loader);
+        }
+        InstallerProgressDialog.run(getOwnerFrame(), "Installing " + type.getDisplayName() + " Loader...",
+                "Preparing \"" + baseVersion + "-" + loader + "\"...",
+                callbacks -> LoaderManager.prepareLoaderVersion(baseVersion, loader,
                         Paths.get(ConfigManager.getMinecraftDirectory()), callbacks),
-                fabricId -> {
-            if (fabricId != null) {
+                loaderVersionId -> {
+            if (loaderVersionId != null) {
                 refreshInstallTargets();
-                installTargetSelector.setSelectedItem(fabricId);
-                onReady.accept(fabricId);
+                installTargetSelector.setSelectedItem(loaderVersionId);
+                onReady.accept(loaderVersionId);
             }
         }, error -> {}, () -> {});
     }

@@ -31,7 +31,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 
 public class MainWindow extends JFrame {
     private static final int SIDEBAR_WIDTH = 200;
@@ -785,9 +784,12 @@ public class MainWindow extends JFrame {
                         .map(p -> p.getFileName().toString())
                         .filter(id -> !id.endsWith("-OptiFine"))
                         .filter(id -> !LoaderManager.isLoaderVersion(id, mcDir))
+                        .filter(id -> Files.isRegularFile(versionsDir.resolve(id).resolve(id + ".json")))
                         .sorted()
-                        .collect(Collectors.toList());
-            } catch (Exception ignored) {}
+                        .toList();
+            } catch (Exception e) {
+                NeoKitLogger.warning("Failed to list Minecraft versions for loader installation: " + e.getMessage());
+            }
         }
         if (candidates.isEmpty()) {
             JOptionPane.showMessageDialog(this,
@@ -795,6 +797,7 @@ public class MainWindow extends JFrame {
                     "Loader Installer", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
+        List<String> installedVersions = List.copyOf(candidates);
 
         JDialog dialog = new JDialog(this, "Install Mod Loader", true);
         dialog.setSize(UIScale.dim(480, 480));
@@ -840,10 +843,9 @@ public class MainWindow extends JFrame {
         panel.add(loaderCombo);
         panel.add(Box.createVerticalStrut(UIScale.px(12)));
 
-        String[] items = candidates.toArray(new String[0]);
-        JList<String> versionList = new JList<>(items);
+        DefaultListModel<String> versionModel = new DefaultListModel<>();
+        JList<String> versionList = new JList<>(versionModel);
         versionList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        versionList.setSelectedIndex(0);
         UIFactory.style(versionList, fontName, Font.PLAIN, 13);
         versionList.setBackground(theme.comboBoxBackground);
         versionList.setForeground(theme.foreground);
@@ -869,39 +871,88 @@ public class MainWindow extends JFrame {
         cancelBtn.setBorder(BorderFactory.createLineBorder(theme.borderColor, 1));
 
         JButton installBtn = UIFactory.createAccentButton("Install", theme, fontName);
-        installBtn.addActionListener(e -> {
-            LoaderType type = (LoaderType) loaderCombo.getSelectedItem();
-            String selected = versionList.getSelectedValue();
-            if (type != null && selected != null) {
-                showLoaderInstallProgress(type.getId(), selected, dialog);
-            }
-        });
+        boolean[] catalogLoading = {false};
+        Throwable[] catalogError = {null};
+        long[] catalogRequest = {0};
 
         Runnable updateHint = () -> {
             LoaderType type = (LoaderType) loaderCombo.getSelectedItem();
             String version = versionList.getSelectedValue();
             String message = " ";
             Color color = theme.subtleText;
-            boolean ok = true;
-            if (type != null && version != null) {
-                String min = switch (type) {
-                    case FABRIC, QUILT -> "1.14";
-                    case FORGE -> null;
-                };
-                if (min != null && !versionAtLeast(version, min)) {
-                    message = type.getDisplayName() + " unterst?tzt " + version + " nicht (fr?hestens ab " + min + "). ? Nutze Forge f\u00fcr diese Version.";
-                    color = theme.warningColor;
-                    ok = false;
-                }
+            boolean ok = !catalogLoading[0] && catalogError[0] == null && type != null && version != null;
+            if (catalogLoading[0]) {
+                message = "Checking Minecraft version support...";
+            } else if (catalogError[0] != null) {
+                String detail = catalogError[0].getMessage() == null
+                        ? catalogError[0].getClass().getSimpleName() : catalogError[0].getMessage();
+                message = "Could not load compatibility data: " + detail;
+                color = theme.errorColor;
+            } else if (version == null) {
+                message = "No installed Minecraft version is supported by this loader.";
+                color = theme.warningColor;
+            } else if (type != null) {
+                message = type.getDisplayName() + " supports this Minecraft version.";
+                color = theme.successColor;
             }
             hintLabel.setText(message);
             hintLabel.setForeground(color);
             installBtn.setEnabled(ok);
+            installBtn.setText(catalogError[0] == null ? "Install" : "Retry check");
         };
 
-        loaderCombo.addActionListener(e -> updateHint.run());
+        Runnable loadSupportedVersions = () -> {
+            LoaderType type = (LoaderType) loaderCombo.getSelectedItem();
+            if (type == null) return;
+
+            long request = ++catalogRequest[0];
+            catalogLoading[0] = true;
+            catalogError[0] = null;
+            versionModel.clear();
+            updateHint.run();
+            CompletableFuture.supplyAsync(() -> {
+                try {
+                    return LoaderManager.getSupportedMinecraftVersions(type.getId());
+                } catch (Exception e) {
+                    throw new java.util.concurrent.CompletionException(e);
+                }
+            }).whenComplete((supported, error) -> SwingUtilities.invokeLater(() -> {
+                if (!dialog.isDisplayable() || request != catalogRequest[0]) return;
+                catalogLoading[0] = false;
+                if (error != null) {
+                    Throwable cause = error;
+                    while (cause.getCause() != null
+                            && (cause instanceof java.util.concurrent.CompletionException
+                            || cause instanceof java.util.concurrent.ExecutionException)) {
+                        cause = cause.getCause();
+                    }
+                    catalogError[0] = cause;
+                    NeoKitLogger.error("Failed to load " + type.getDisplayName() + " compatibility data", cause);
+                } else {
+                    installedVersions.stream()
+                            .filter(supported::contains)
+                            .forEach(versionModel::addElement);
+                    if (!versionModel.isEmpty()) versionList.setSelectedIndex(0);
+                }
+                updateHint.run();
+            }));
+        };
+
+        installBtn.addActionListener(e -> {
+            if (catalogError[0] != null) {
+                loadSupportedVersions.run();
+                return;
+            }
+            LoaderType type = (LoaderType) loaderCombo.getSelectedItem();
+            String selected = versionList.getSelectedValue();
+            if (!catalogLoading[0] && type != null && selected != null) {
+                showLoaderInstallProgress(type.getId(), selected, dialog);
+            }
+        });
+
+        loaderCombo.addActionListener(e -> loadSupportedVersions.run());
         versionList.addListSelectionListener(e -> updateHint.run());
-        updateHint.run();
+        loadSupportedVersions.run();
 
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         btnPanel.setOpaque(false);
@@ -913,22 +964,6 @@ public class MainWindow extends JFrame {
 
         dialog.setContentPane(panel);
         dialog.setVisible(true);
-    }
-
-    private static boolean versionAtLeast(String version, String minVersion) {
-        try {
-            String[] a = version.split("[.\\-]");
-            String[] b = minVersion.split("[.\\-]");
-            int n = Math.max(a.length, b.length);
-            for (int i = 0; i < n; i++) {
-                int av = i < a.length && a[i].matches("\\d+") ? Integer.parseInt(a[i]) : 0;
-                int bv = i < b.length && b[i].matches("\\d+") ? Integer.parseInt(b[i]) : 0;
-                if (av != bv) return av > bv;
-            }
-            return true;
-        } catch (Exception e) {
-            return true;
-        }
     }
 
     private void showLoaderInstallProgress(String loader, String baseVersion, JDialog selectionDialog) {

@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import de.neokit.launcher.utils.NeoKitLogger;
 import de.neokit.launcher.utils.ShutdownManager;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -160,12 +161,12 @@ public class ModrinthApi {
                     }
                     return versions;
                 } else {
-                    NeoKitLogger.warning("Modrinth versions fetch failed: HTTP " + res.statusCode());
-                    return List.of();
+                    throw new IOException("Modrinth versions request failed with HTTP " + res.statusCode());
                 }
             } catch (Exception e) {
                 NeoKitLogger.error("Modrinth versions fetch error", e);
-                return List.of();
+                throw new java.util.concurrent.CompletionException(
+                        "Could not load versions from Modrinth", e);
             }
         });
     }
