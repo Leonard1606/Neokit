@@ -1113,9 +1113,7 @@ public class MainWindow extends JFrame {
         JPanel leftStatusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         leftStatusPanel.setOpaque(false);
         leftStatusPanel.setBorder(UIScale.border(0, 24, 0, 12));
-        statusLabel.setToolTipText("Bereit");
         javaLabel.setToolTipText("Java wird geprüft");
-        leftStatusPanel.add(statusLabel);
         leftStatusPanel.add(javaLabel);
 
         progressBar = new JProgressBar();
@@ -1125,10 +1123,21 @@ public class MainWindow extends JFrame {
         progressBar.setBackground(theme.panelBackground.darker());
         progressBar.setForeground(theme.accentColor);
         progressBar.setBorderPainted(false);
-        JPanel progressPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        JPanel progressPanel = new JPanel(new GridBagLayout());
         progressPanel.setOpaque(false);
         progressPanel.setBorder(UIScale.border(0, 12, 0, 12));
-        progressPanel.add(progressBar);
+        statusLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        statusLabel.setToolTipText("Bereit");
+        GridBagConstraints statusConstraints = new GridBagConstraints();
+        statusConstraints.gridx = 0;
+        statusConstraints.gridy = 0;
+        statusConstraints.anchor = GridBagConstraints.CENTER;
+        progressPanel.add(statusLabel, statusConstraints);
+        GridBagConstraints progressConstraints = new GridBagConstraints();
+        progressConstraints.gridx = 0;
+        progressConstraints.gridy = 1;
+        progressConstraints.anchor = GridBagConstraints.CENTER;
+        progressPanel.add(progressBar, progressConstraints);
 
         userLabel = new JLabel("Nicht angemeldet");
         UIFactory.style(userLabel, fontName, Font.PLAIN, 12);
